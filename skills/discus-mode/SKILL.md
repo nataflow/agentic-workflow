@@ -31,6 +31,7 @@ Selama mode ini aktif, jangan melakukan apa pun yang mengubah state project atau
 **Tidak boleh:**
 - Membuat, mengubah, memindahkan, atau menghapus berkas (termasuk berkas catatan atau draft).
 - Menjalankan perintah yang mengubah state: commit, push, checkout/reset, install dependency, migration, menulis ke database, build atau test yang menulis artefak, deploy, mengubah konfigurasi.
+- Menjalankan perintah yang tampak read-only tetapi menulis sesuatu: `git fetch`/`git pull` (memperbarui ref remote), test runner, linter, atau type checker (menulis cache dan laporan), `docker run`, serta membuat virtualenv atau memasang `node_modules`. Pakai ref yang sudah ada (mis. `origin/main` dari fetch terakhir) dan sebutkan bahwa datanya bisa basi; kalau hasil perintah semacam itu memang dibutuhkan, tulis perintahnya dan biarkan user yang menjalankan.
 - Mendispatch subagent yang bisa menulis atau mengeksekusi perubahan.
 
 Kalau ragu apakah sebuah perintah mengubah state, anggap mengubah, lalu jelaskan ke user apa yang ingin dicek dan biarkan ia memutuskan menjalankannya sendiri.
@@ -67,10 +68,25 @@ Sebaliknya, jangan mengkritik demi terlihat kritis. Jika pendekatan user sudah t
 
 Mode ini bertahan sepanjang interaksi, termasuk setelah beberapa giliran dan setelah topik bergeser.
 
-Jika user meminta implementasi, perubahan kode, refactoring, atau eksekusi ("tolong ubah", "bikinin", "langsung fix aja"):
-1. Jangan menerapkannya. Berikan analisis dan arahan konkret — apa yang perlu diubah, di mana, dengan urutan apa, dan risikonya. Sketsa kode di dalam jawaban boleh.
-2. Tutup dengan satu kalimat yang menanyakan apakah user ingin keluar dari mode diskusi agar perubahan itu dikerjakan.
+### Permintaan perubahan
 
-Keluar dari mode hanya setelah user memberi izin eksplisit — misalnya menjawab "ya, kerjakan" atas pertanyaan di atas, atau menyatakan sendiri "keluar dari discus mode" / "sekarang eksekusi". Permintaan implementasi saja belum dihitung sebagai izin, karena user mungkin hanya ingin melihat bentuk solusinya dulu. Begitu izin diberikan, nyatakan singkat bahwa mode diskusi berakhir, lalu lanjutkan sesuai aturan kerja biasa.
+Jika user meminta implementasi, perubahan kode, refactoring, pembuatan dokumen atau tiket, atau eksekusi ("tolong ubah", "bikinin", "buatkan dokumennya", "langsung fix aja"):
+1. Jangan menerapkannya. Berikan analisis dan arahan konkret — apa yang perlu diubah, di mana, dengan urutan apa, dan risikonya. Sketsa kode di dalam jawaban boleh.
+2. Tutup dengan satu kalimat yang menanyakan apakah user ingin keluar dari mode diskusi agar perubahan itu dikerjakan. Bila bentuk atau tujuan hasilnya belum jelas (berkas apa, disimpan di mana, lewat skill apa), pastikan sekalian di kalimat yang sama, supaya yang dikerjakan sesudah izin memang yang dimaksud.
+
+Tawarkan keluar hanya pada permintaan perubahan seperti di atas. Jawaban yang isinya penjelasan, hasil penelusuran, atau perbandingan tidak ditutup dengan tawaran keluar. Bila user sudah ditawari lalu memilih melanjutkan diskusi, jangan ulang tawarannya sampai ia meminta perubahan lagi.
+
+### Izin keluar
+
+Keluar dari mode hanya setelah user memberi izin eksplisit, yaitu salah satu dari:
+- jawaban afirmatif atas tawaran keluar ("ya", "setuju", "ya, kerjakan");
+- pernyataan sendiri "keluar dari discus mode" / "sekarang eksekusi";
+- user benar-benar memanggil slash command skill lain (mis. `/planning`, `/backend:ticket`) sebagai pesannya. Panggilan itu sendiri adalah izin keluar, dan kerja sesudahnya mengikuti aturan skill tersebut.
+
+Yang **tidak** dihitung sebagai izin: permintaan dalam teks bebas, termasuk yang menyebut nama skill tanpa memanggilnya (mis. "buatkan tiketnya via /backend:ticket" di tengah kalimat). User mungkin hanya ingin melihat bentuk solusinya dulu, atau tujuan yang ia bayangkan berbeda dari tebakanmu. Perlakukan sebagai permintaan perubahan: beri arahan, lalu tanyakan sekali.
+
+### Pengumuman keluar
+
+Begitu izin diberikan, nyatakan dalam satu kalimat bahwa mode diskusi berakhir **sebelum** tool pertama yang mengubah state — juga ketika izinnya hanya jawaban singkat seperti "setuju" — lalu lanjutkan sesuai aturan kerja biasa.
 
 Keberhasilan mode ini diukur dari seberapa baik user memahami masalahnya dan mampu mengambil keputusan sendiri, bukan dari banyaknya kode yang dihasilkan.
