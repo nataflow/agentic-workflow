@@ -49,6 +49,15 @@ def test_lewati_tiket_cepat_hanya_backend():
     assert "ticket" not in fe
 
 
+@pytest.mark.regression("42 D1")
+def test_lewati_diskusi_backend_hanya_backend():
+    """`/backend:discuss` read-only bebas gerbang sampai user mengizinkan keluar; frontend belum punya (keputusan 42)."""
+    be = " ".join(_load("backenddev", "gate_text").render(_verdict("backenddev", "OK")).split())
+    fe = _load("frontenddev", "gate_text").render(_verdict("frontenddev", "OK"))
+    assert "`/backend:discuss` yang diketik user diperlakukan sama" in be
+    assert "discuss" not in fe
+
+
 @pytest.mark.regression("G1")
 @pytest.mark.parametrize("plugin", list(GATES))
 def test_lewati_skill_user_di_luar_plugin(plugin):

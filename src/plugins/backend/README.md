@@ -1,10 +1,10 @@
 # backend
 
 Plugin Claude Code untuk kerja backend lintas-stack: Java Spring, Go, Node, Bun, Rust, PHP, dan
-CodeIgniter 4. Tiga belas skill dan enam subagent, dengan satu gerbang masuk, `backend:tech-lead`, yang
+CodeIgniter 4. Empat belas skill dan tujuh subagent, dengan satu gerbang masuk, `backend:tech-lead`, yang
 memutuskan lane, risk level, dan taskdir dari kode sebelum satu brief ditulis atau satu berkas `src/`
-disentuh. Satu pengecualian: `backend:ticket` mencatat tiket teknis kecil untuk dikerjakan nanti tanpa
-menyentuh kode.
+disentuh. Dua pengecualian: `backend:ticket` mencatat tiket teknis kecil untuk dikerjakan nanti tanpa
+menyentuh kode, dan `backend:discuss` membuka diskusi teknis read-only yang berakhir di tiket atau kesimpulan.
 
 Plugin ini sengaja generic. Pengetahuan spesifik-repo hidup di `.claude/profile/backenddev/`, disiapkan
 sekali lewat skill `profile`. Pengetahuan spesifik-stack hidup di satu adapter
@@ -37,7 +37,7 @@ stack repo sendiri (build, test) dibutuhkan untuk baseline profil.
 Lalu di tiap repo backend, sekali: `/backend:profile`, atau cukup ajukan permintaan kerja pertama.
 `tech-lead` merutekan lane `PROFILE` lebih dulu bila profil belum ada.
 
-## Tiga Belas Skill
+## Empat Belas Skill
 
 | Skill | Titik masuk user | Peran |
 |---|---|---|
@@ -47,6 +47,7 @@ Lalu di tiap repo backend, sekali: `/backend:profile`, atau cukup ajukan permint
 | `backend:audit` | ya | sapuan 6 konvensi arsitektur ke `backenddev/issues/` |
 | `backend:document-api` | ya | endpoint nyata dipetakan ke `docs/api/` |
 | `backend:ticket` | ya | tiket teknis cepat berbukti `path:baris`, lokal tanpa commit, dicerminkan ke nataflow |
+| `backend:discuss` | ya (hanya user) | diskusi teknis read-only berpijak profil; penelusuran luas lewat `discuss-explorer`; keluar ke `backend:ticket` atau kesimpulan |
 | `backend:architect` | ya | orkestrasi sekuensial brief READY dan review penutup |
 | `backend:analyst` | — | orkestrasi rantai TASK/BRD/PRD/brief dan gerbang approval |
 | `backend:task` | — | akar rantai `TASK.md` |
@@ -57,9 +58,10 @@ Lalu di tiap repo backend, sekali: `/backend:profile`, atau cukup ajukan permint
 
 Enam skill tanpa tanda "titik masuk user" ber-`user-invocable: false`. Model tetap memanggilnya lewat tool
 Skill, tetapi skill itu tidak muncul di menu `/`, dan mengetik `/backend:plan` tidak menjalankan apa
-pun. Untuk memulai, melanjutkan, atau memulihkan rantai, panggil `/backend:tech-lead`.
+pun. Untuk memulai, melanjutkan, atau memulihkan rantai, panggil `/backend:tech-lead`. Sebaliknya,
+`backend:discuss` ber-`disable-model-invocation: true`: hanya jalan bila user mengetik `/backend:discuss`.
 
-## Enam Subagent
+## Tujuh Subagent
 
 | Agent | Tools | Peran |
 |---|---|---|
@@ -69,6 +71,7 @@ pun. Untuk memulai, melanjutkan, atau memulihkan rantai, panggil `/backend:tech-
 | `brd-reviewer` | Read, Grep, Glob | vonis BRD `Approved`/`Issues Found` |
 | `prd-reviewer` | Read, Grep, Glob | vonis PRD |
 | `brief-reviewer` | Read, Grep, Glob | audit helikopter seluruh brief terhadap PRD, BRD, dan TASK |
+| `discuss-explorer` | Read, Grep, Glob | penelusur fakta kode untuk `backend:discuss`; prompt dan balikan inline, tanpa berkas laporan |
 
 ## Lane
 
@@ -227,7 +230,8 @@ oleh skrip prasyarat, sehingga vonis hook sama dengan vonis skrip.
 - **Pengecualian**: tiket teknis cepat (`backend:ticket`), jawaban atas klarifikasi rute yang sudah diputuskan,
   pengetahuan umum, operasi VCS atas kerja selesai, slash command atau skill yang diketik user dan bukan milik
   plugin ini beserta susulannya (`/analyst:*`, `/product:*`, `/quickdev:*`, `/nataflow:*`, atau skill user seperti
-  `/planning` dan `/discus-mode`), dan opt-out sesi dari user ("abaikan hook", "jangan lewat plugin") yang
+  `/planning` dan `/discus-mode`), `/backend:discuss` yang diketik user sampai user mengizinkan keluar ke tiket
+  atau kesimpulan, dan opt-out sesi dari user ("abaikan hook", "jangan lewat plugin") yang
   berlaku sampai user meminta kembali ke gerbang.
 - **Opt-out `.claude/workflow`**: lihat Hidup Berdampingan.
 

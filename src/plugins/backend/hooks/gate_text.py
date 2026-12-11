@@ -26,7 +26,9 @@ LEWATI hanya enam:
   (`/planning`, `/discus-mode`, `/ui-improvement`, …) — beserta susulannya di tengah skill itu, termasuk
   eksekusi sesudah user menyetujui rencananya (elisitasi tiket atau charter, `plan/<task>.md`, halaman
   artifact, rencana `/planning`). Kerja itu milik skill tersebut sampai user sendiri meminta pindah ke
-  gerbang ini; jangan memanggil skill `backend:*` sebagai pengganti langkahnya.
+  gerbang ini; jangan memanggil skill `backend:*` sebagai pengganti langkahnya. `/backend:discuss` yang
+  diketik user diperlakukan sama: diskusinya read-only dan bebas gerbang sampai user mengizinkan keluar ke
+  `backend:ticket` atau kesimpulan.
 - opt-out eksplisit user di sesi ini — "abaikan hook", "abaikan hook dari plugin backend/frontend",
   "jangan lewat plugin", atau yang semakna. Berlaku untuk sisa sesi sampai user sendiri meminta kembali
   ke gerbang ini.

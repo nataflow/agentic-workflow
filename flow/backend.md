@@ -1,6 +1,6 @@
 # Alur Plugin `backend`
 
-> Plugin `backend` (v0.18.0, `src/plugins/backend/.claude-plugin/plugin.json`) menyediakan 13 skill dan 6 subagent untuk kerja backend lintas-stack: Java Spring, Go, Node, Bun, Rust, PHP, dan CodeIgniter 4. Plugin ini dipakai untuk tiap permintaan kerja di repo backend, yaitu fitur, bugfix, audit, dokumentasi API, maupun pertanyaan tentang kode. Semua permintaan kerja masuk lewat satu gerbang, `backend:tech-lead`; satu-satunya pengecualian adalah `backend:ticket` (Langkah 40), yang hanya mencatat tiket teknis kecil untuk dikerjakan nanti. Gerbang itu memutuskan lane, risk level, dan taskdir dari kode aktual sebelum satu brief ditulis atau satu berkas `src/` disentuh. Plugin sengaja dibuat generic: pengetahuan spesifik-repo disimpan di `.claude/profile/backenddev/`, sedangkan pengetahuan spesifik-stack disimpan di adapter `skills/profile/stacks/<stack>.md`. Dokumen taskdir (`backenddev/docs/`) diabaikan git dan tidak pernah di-commit (Langkah 24): keutuhannya dijaga materai di disk yang ditulis `doc_seal.py`, dan cermin nataflow menjadi satu-satunya salinannya di luar mesin kerja. Yang masih di-commit hanya kode dan artefak tingkat repo (profil, laporan audit, indeks issues, `docs/api/`).
+> Plugin `backend` (v0.18.0, `src/plugins/backend/.claude-plugin/plugin.json`) menyediakan 14 skill dan 7 subagent untuk kerja backend lintas-stack: Java Spring, Go, Node, Bun, Rust, PHP, dan CodeIgniter 4. Plugin ini dipakai untuk tiap permintaan kerja di repo backend, yaitu fitur, bugfix, audit, dokumentasi API, maupun pertanyaan tentang kode. Semua permintaan kerja masuk lewat satu gerbang, `backend:tech-lead`; pengecualiannya hanya `backend:ticket` (Langkah 40), yang mencatat tiket teknis kecil untuk dikerjakan nanti, dan `backend:discuss` (Langkah 42), diskusi teknis read-only yang hanya dimulai user dan berakhir di tiket atau kesimpulan. Gerbang itu memutuskan lane, risk level, dan taskdir dari kode aktual sebelum satu brief ditulis atau satu berkas `src/` disentuh. Plugin sengaja dibuat generic: pengetahuan spesifik-repo disimpan di `.claude/profile/backenddev/`, sedangkan pengetahuan spesifik-stack disimpan di adapter `skills/profile/stacks/<stack>.md`. Dokumen taskdir (`backenddev/docs/`) diabaikan git dan tidak pernah di-commit (Langkah 24): keutuhannya dijaga materai di disk yang ditulis `doc_seal.py`, dan cermin nataflow menjadi satu-satunya salinannya di luar mesin kerja. Yang masih di-commit hanya kode dan artefak tingkat repo (profil, laporan audit, indeks issues, `docs/api/`).
 
 Semua path berkas di dokumen ini relatif terhadap `src/plugins/backend/`.
 
@@ -14,6 +14,7 @@ Semua path berkas di dokumen ini relatif terhadap `src/plugins/backend/`.
 | `backend:audit` | skill (titik masuk user) | Menyapu 6 dimensi konvensi arsitektur lalu menulis laporan ke `backenddev/issues/` | `skills/audit/SKILL.md` |
 | `backend:document-api` | skill (titik masuk user) | Memetakan endpoint nyata di kode ke `docs/api/<slug>.md` | `skills/document-api/SKILL.md` |
 | `backend:ticket` | skill (titik masuk user, bebas gerbang) | Tiket teknis cepat berbukti `path:baris` di `backenddev/tickets/`, lokal tanpa commit, dicerminkan ke nataflow (40) | `skills/ticket/SKILL.md` |
+| `backend:discuss` | skill (hanya user, `disable-model-invocation: true`, bebas gerbang) | Diskusi teknis read-only berpijak profil; penelusuran luas lewat `discuss-explorer`; keluar ke `backend:ticket` atau kesimpulan di jawaban (42) | `skills/discuss/SKILL.md` |
 | `backend:architect` | skill (titik masuk user) | Orkestrasi sekuensial brief READY, verifikasi penutup, dan review tunggal | `skills/architect/SKILL.md` |
 | `backend:analyst` | skill (`user-invocable: false`) | Orkestrasi rantai TASK/BRD/PRD/brief beserta gerbang approval dokumen | `skills/analyst/SKILL.md` |
 | `backend:task` | skill (`user-invocable: false`) | Menulis akar rantai `TASK.md` | `skills/task/SKILL.md` |
@@ -27,6 +28,7 @@ Semua path berkas di dokumen ini relatif terhadap `src/plugins/backend/`.
 | `brd-reviewer` | agent | Vonis BRD `Approved`/`Issues Found` | `agents/brd-reviewer.md` |
 | `prd-reviewer` | agent | Vonis PRD `Approved`/`Issues Found` | `agents/prd-reviewer.md` |
 | `brief-reviewer` | agent | Audit helikopter batch brief terhadap TASK/BRD/PRD | `agents/brief-reviewer.md` |
+| `discuss-explorer` | agent | Penelusur fakta kode read-only untuk `backend:discuss`; prompt dan balikan inline, tanpa berkas laporan (42) | `agents/discuss-explorer.md` |
 | `detect.py` + `gate_text.py` | hook SessionStart | Menyuntik blok `<backend-tech-lead-gate>` sekali per sesi | `hooks/detect.py`, `hooks/gate_text.py`, `hooks/hooks.json` |
 | `guard_bash.py` | hook PreToolUse | Pagar mekanis Bash/Edit/Write untuk explorer, implementor, dan reviewer (fail-closed) | `hooks/guard_bash.py` |
 | `check_preconditions.py` | script (per skill) | Prasyarat sebelum fase pertama (exit 0 = PASS, 1 = FAIL) | `skills/<skill>/scripts/check_preconditions.py` |
@@ -59,7 +61,7 @@ Skill ber-`user-invocable: false` tidak muncul di menu `/`. Untuk memulai, melan
 flowchart TD
     U["Permintaan user"] --> HK["SessionStart: detect.py menyuntik blok backend-tech-lead-gate"]
     HK --> TL["backend:tech-lead — Gerbang Masuk"]
-    TL -->|"6 pengecualian: tiket cepat, klarifikasi, konsep umum, VCS, skill di luar plugin yang diketik user, opt-out sesi"| DIRECT["Jawab langsung tanpa gerbang"]
+    TL -->|"6 pengecualian: tiket cepat, klarifikasi, konsep umum, VCS, skill di luar plugin atau /backend:discuss yang diketik user, opt-out sesi"| DIRECT["Jawab langsung tanpa gerbang"]
     TL --> F0{"Fase 0: prasyarat --read-only, profil ada?"}
     F0 -->|"profil absen/rusak/lama & rute mengubah kode"| PROF["backend:profile GENERATE / REFRESH / MIGRATE"]
     F0 -->|"ya"| F1["Fase 1: eksplorasi kode — code-explorer atau fast-path ≤3 Glob+Grep"]
@@ -136,7 +138,7 @@ flowchart TD
 
 ### `backend:tech-lead`
 
-- **Pemicu / kapan dipakai**: tiap pesan user berupa permintaan perubahan perilaku, bugfix, audit, eksekusi artefak, susulan cakupan, koreksi arah, atau pertanyaan baca-kode. Pertanyaan baca-kode memakai jalur cepat `references/explore-fact.md`. Ada enam pengecualian yang dijawab tanpa gerbang (`references/gate-scope.md` bagian 1): tiket teknis cepat (`backend:ticket`), jawaban klarifikasi, konsep umum non-repo, operasi VCS atas kerja tuntas, slash command atau skill yang diketik user dan bukan milik plugin `backend` beserta susulannya (`/analyst:*`, `/product:*`, `/quickdev:*`, `/nataflow:*`, skill user seperti `/planning` dan `/discus-mode`), dan opt-out sesi dari user ("abaikan hook", "jangan lewat plugin") yang berlaku sampai user meminta kembali ke gerbang. Persetujuan `BRD.md`/`PRD.md` bukan pemicu; ia diteruskan ke `backend:analyst`.
+- **Pemicu / kapan dipakai**: tiap pesan user berupa permintaan perubahan perilaku, bugfix, audit, eksekusi artefak, susulan cakupan, koreksi arah, atau pertanyaan baca-kode. Pertanyaan baca-kode memakai jalur cepat `references/explore-fact.md`. Ada enam pengecualian yang dijawab tanpa gerbang (`references/gate-scope.md` bagian 1): tiket teknis cepat (`backend:ticket`), jawaban klarifikasi, konsep umum non-repo, operasi VCS atas kerja tuntas, slash command atau skill yang diketik user dan bukan milik plugin `backend` beserta susulannya (`/analyst:*`, `/product:*`, `/quickdev:*`, `/nataflow:*`, skill user seperti `/planning` dan `/discus-mode`) serta `/backend:discuss` sampai user mengizinkan keluar, dan opt-out sesi dari user ("abaikan hook", "jangan lewat plugin") yang berlaku sampai user meminta kembali ke gerbang. Persetujuan `BRD.md`/`PRD.md` bukan pemicu; ia diteruskan ke `backend:analyst`.
 - **Prasyarat**: `scripts/check_preconditions.py --read-only` di Fase 0. Prasyarat penuh 6 check dijalankan tanpa flag di Fase 3 butir 0, atau dengan `--re-entry` di Fase 5. Keenam check: Profile Index & Invariants, Git Worktree & HEAD State, Git Clean Working Tree, Workspace Write Access, Profile Commands, dan Base Branch & Branch Convention. Check 3 lebih dulu menulis penanda `backenddev/docs/.gitignore`, atau FAIL `MIGRASI` bila berkas `backenddev/docs/` masih ter-track (`references/gate-lifecycle.md` bagian 0). Mode `--read-only` tidak menulis apa pun.
 - **Langkah**:
   1. **Fase 0**: jalankan prasyarat read-only. Bila profil absen, pertanyaan baca-kode tetap dijawab dalam mode terdegradasi, sedangkan rute yang mengubah kode diarahkan ke `PROFILE` lebih dulu. Profil di lokasi lama memicu `PROFILE` mode MIGRATE. Bila `taskdir` diberikan, journey-nya dibaca (`journey.py show`); permintaan "lanjutkan <taskdir>" sesudah serah terima menempuh jalur lanjutan `gate-lifecycle.md` bagian 6a butir 4.
@@ -479,6 +481,20 @@ flowchart TD
 - **Gerbang & commit**: tidak ada commit; tiket diabaikan git lewat penanda `*`. Tiket tidak menulis risk (Keputusan 2 `tech-lead`), hanya `## Dampak Kontrak` (`aditif` | `mengubah` | `menghapus` | `tidak ada`).
 - **Lanjut ke**: sesi lain, `/backend:tech-lead` dengan `ticket_source <ticketdir>/TICKET.md`.
 
+### `backend:discuss`
+
+- **Pemicu / kapan dipakai**: user mengetik `/backend:discuss <topik>` untuk menimbang pendekatan, menganalisis masalah, atau mengarahkan keputusan teknis sebelum ada kode yang ditulis. `disable-model-invocation: true`: model tidak pernah memilihnya sendiri, sehingga tidak berebut dengan jalur cepat `EXPLORE_FACT` `tech-lead`. Gerbang SessionStart melewatkan `/backend:discuss` beserta susulannya (pengecualian 5) sampai user mengizinkan keluar.
+- **Prasyarat**: tidak ada skrip. Read-only sepanjang skill: tanpa tulis berkas, commit, build, test, linter, `git fetch`, atau perintah lain yang menulis.
+- **Langkah**:
+  1. **Fase 0**: baca `index.json` dan `invariants.md` profil; berkas profil lain hanya saat topik menyentuhnya. Profil absen → diskusi tanpa pijakan profil, disebutkan ke user.
+  2. **Fase 1**: diskusi kritis berbukti `path:baris`, dengan rekomendasi beralasan (prinsip disalin dari `/discus-mode`).
+  3. **Fase 2**: main loop menelusur sempit (≤ 3 `Glob`+`Grep` per giliran, potongan ≤ 40 baris); lebih luas → dispatch `discuss-explorer` dengan prompt inline.
+  4. **Fase 3**: permintaan perubahan → arahan konkret, lalu penjaga ukuran (lima syarat yang sama dengan Fase 3 `backend:ticket`) dan satu kalimat tawaran keluar: lolos → tiket atau kesimpulan; tidak lolos → kesimpulan beserta rute lanjutan. Izin keluar hanya afirmasi atas tawaran, pernyataan keluar, atau slash command yang benar-benar dipanggil.
+- **Subagent yang didispatch**: `discuss-explorer` saja.
+- **Output / artefak**: tidak ada berkas. Pintu tiket memanggil `backend:ticket` dengan `request` padat (perubahan, keputusan yang disetujui user, rujukan `path:baris` sebagai petunjuk; `backend:ticket` tetap membaca ulang kodenya). Pintu kesimpulan menulis `Topik`/`Temuan`/`Opsi`/`Keputusan`/`Rekomendasi yang Belum Diputuskan`/`Pertanyaan Terbuka`/`Langkah Berikutnya` di jawaban, tanpa sinkron nataflow.
+- **Gerbang & commit**: tidak ada commit. Permintaan kerja sesudah kesimpulan kembali lewat `backend:tech-lead`.
+- **Lanjut ke**: `backend:ticket` (pintu tiket), atau rute yang disebut di kesimpulan (`/backend:tech-lead`, `/analyst:intake`, `/backend:debug`).
+
 ## Subagent
 
 | Agent | Dipanggil oleh | Tools | Input | Output/vonis | Larangan |
@@ -489,8 +505,9 @@ flowchart TD
 | `brd-reviewer` | `business-analysis` Fase 5 via `dispatcher/reviewer.md` | Read, Grep, Glob | `taskdir`, `chain`, `ronde` | `## BRD Review`: `Approved — nol temuan` / `Approved` / `Issues Found`, ditulis pemanggil ke `.explore/review/brd.md` | Mengedit dokumen, menulis `APPROVED`, berdialog, memberi rekomendasi yang menambah aturan |
 | `prd-reviewer` | `system-analysis` Fase 8 via `dispatcher/reviewer.md` | Read, Grep, Glob | `taskdir`, `chain`, `ronde` | `## PRD Review`: `Approved — nol temuan` / `Approved` / `Issues Found`, ditulis pemanggil ke `.explore/review/prd.md` | Sama dengan `brd-reviewer`; tidak boleh menuntut path berkas `src/` di breakdown |
 | `brief-reviewer` | `plan` Fase 5 via `dispatcher/reviewer.md` | Read, Grep, Glob | `taskdir`, `chain`, `ronde`, `target`, `previous_report` | `## Brief Review`: `Approved`/`Issues Found`, dengan `BLOCKER [MEKANIS|SEMANTIK]` dan `ADVISORY`, ditulis pemanggil ke `.explore/review/brief.md` | Menghitung ulang predikat mekanis `validate_briefs.py`, advisory yang menambah kerja |
+| `discuss-explorer` | `discuss` Fase 2 (prompt inline) | Read, Grep, Glob | `root`, `batas`, `kedalaman` `ringkas`/`menyeluruh`, `konteks`, `pertanyaan` P1–P5 | Balikan inline `## Discuss Explorer` (`Profil`, `Pemanggilan`, `Confidence`, `### Ditemukan`/`### Tidak ditemukan`/`### Belum disisir`); kuota 20/40 pemanggilan, jendela baca sama dengan `code-explorer` | Menulis berkas apa pun, membaca `.env*`, merancang solusi atau menilai pilihan, berdialog |
 
-Semua dispatch memakai template `skills/<skill>/dispatcher/*.md` yang dirender `_common/render_prompt.py` ke `.explore/prompt/` dan dikirim sebagai satu baris ringkasan maksud plus kalimat rujukan berkas (32 T1). Prompt yang masih memuat slot `{...}` mentah atau tidak punya blok `Format laporan` dibatalkan.
+Semua dispatch kecuali `discuss-explorer` memakai template `skills/<skill>/dispatcher/*.md` yang dirender `_common/render_prompt.py` ke `.explore/prompt/` dan dikirim sebagai satu baris ringkasan maksud plus kalimat rujukan berkas (32 T1). Prompt yang masih memuat slot `{...}` mentah atau tidak punya blok `Format laporan` dibatalkan.
 
 ## Hooks & Guard
 

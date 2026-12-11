@@ -112,9 +112,15 @@ def test_prompt_jadi_tidak_terpanen_validate_briefs():
     assert 'laci.glob("*.md")' in vb
 
 
+PROMPT_INLINE = {"discuss-explorer.md"}   # 42 D2: read-only tanpa Write, prompt dan balikan inline
+
+
 @pytest.mark.regression("32 T1")
 def test_agent_membaca_prompt_berkas_dan_skill_merender():
     for agent in sorted((PLUGINS / "backend/agents").glob("*.md")):
+        if agent.name in PROMPT_INLINE:
+            assert "Rincian tugas Anda ada di" not in agent.read_text(encoding="utf-8"), agent.name
+            continue
         assert "**Prompt berupa rujukan berkas (32 T1).**" in agent.read_text(encoding="utf-8"), agent.name
     for skill in ("tech-lead", "system-analysis", "plan", "business-analysis", "debug", "architect"):
         text = (BE_SKILLS / skill / "SKILL.md").read_text(encoding="utf-8")

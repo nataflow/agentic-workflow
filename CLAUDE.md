@@ -100,6 +100,10 @@ skeletons), `dispatcher/` (prompts used to dispatch subagents), `scripts/`, and 
   the analyst `ticket_seal`, and mirrors READY tickets to nataflow as `{"source":"backenddev","ticket_key":…}`. It is
   accepted as `ticket_source` (`be_ticket_verdict`: READY + seal, no `elicitation`), and `sync_payload.ticket_key`
   derives the same identity so the taskdir workdir attaches to the ticket's task. No `frontend:ticket` yet.
+  `backend:discuss` (step 42) is a user-only (`disable-model-invocation: true`), gate-exempt, read-only discussion
+  grounded in the profile; wide code tracing goes to `backend:discuss-explorer` (Read/Grep/Glob, inline prompt and
+  return, read windows test-pinned to `code-explorer`, exempt from the 32 T1 prompt-file rule). It exits only to
+  `backend:ticket` (after applying ticket's own size guard) or an in-chat conclusion. No `frontend:discuss` yet.
 - **frontend** — same shape with entry `frontend:lead`: TASK → FLOW (ux-design) → UI (ui-design) →
   CONTRACT → briefs → architect → review → report, under `frontenddev/docs/<taskdir>/` (gitignored, never
   committed). Progress is an approval **ledger** managed by `_common/chain.py`, which also writes the
