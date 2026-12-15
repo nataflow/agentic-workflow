@@ -10,13 +10,13 @@ PROFIL CODEBASE WAJIB MEMUAT `index.json` BER-FIELD STACK, SURFACE MAP, DAN INVA
 ## Precondition [REQUIRED]
 
 1. Jalankan skrip verifikasi prasyarat: `python3 ${CLAUDE_PLUGIN_ROOT}/skills/profile/scripts/check_preconditions.py [--mode <mode>] [--stack <stack>] [--profile-dir <dir>]`.
-2. `PASS` (6/6 checks): lanjut ke Workflow. `FAIL`: hentikan dan remediasi butir yang gagal — manifest frontend tidak terdeteksi, memuat `next`, atau React/Svelte tanpa Vite (CRA, Rollup) → repo di luar cakupan plugin, jangan buat berkas apa pun; `--profile-dir` selain `.claude/profile/frontenddev` → jalankan ulang tanpa parameter itu; `.claude/profile/frontenddev/index.json` milik plugin lain → laporkan ke user, jangan ditimpa; `--mode patch` di atas profil tidak utuh, stack berubah, atau direktori profil kotor → PATCH tidak sah, jalankan REFRESH terpisah (pemanggil `architect` mencatat umpan balik tertunda, bukan me-REFRESH di tengah penutupan); adapter stack hilang → pulihkan berkas plugin; direktori profil tidak dapat ditulis → periksa izin `.claude/`; berkas referensi hilang → pulihkan berkas plugin. `WARN` tidak menahan, tetapi wajib disebut ke user sebelum Phase 0 berjalan: repo non-git, monorepo multi-stack, parameter `stack` yang menimpa deteksi, dan mode yang tidak selaras dengan keadaan disk.
+2. `PASS` (6/6 checks): lanjut ke Workflow. `FAIL`: hentikan dan remediasi butir yang gagal — manifest frontend tidak terdeteksi, atau React/Svelte tanpa Vite (CRA, Rollup) → repo di luar cakupan plugin, jangan buat berkas apa pun; `--profile-dir` selain `.claude/profile/frontenddev` → jalankan ulang tanpa parameter itu; `.claude/profile/frontenddev/index.json` milik plugin lain → laporkan ke user, jangan ditimpa; `--mode patch` di atas profil tidak utuh, stack berubah, atau direktori profil kotor → PATCH tidak sah, jalankan REFRESH terpisah (pemanggil `architect` mencatat umpan balik tertunda, bukan me-REFRESH di tengah penutupan); adapter stack hilang → pulihkan berkas plugin; direktori profil tidak dapat ditulis → periksa izin `.claude/`; berkas referensi hilang → pulihkan berkas plugin. `WARN` tidak menahan, tetapi wajib disebut ke user sebelum Phase 0 berjalan: repo non-git, monorepo multi-stack, parameter `stack` yang menimpa deteksi, dan mode yang tidak selaras dengan keadaan disk.
 3. Skrip mengembalikan dua fakta terselesaikan di baris `Terselesaikan:` — `<stack-id>` dan mode operasi (`GENERATE`/`REFRESH`/`MIGRATE`/`PATCH`). Phase 0 dan Phase 1 memakai keduanya apa adanya; keduanya deterministik, dan menurunkannya ulang lewat pembacaan model membuat repo yang sama divonis berbeda antar-sesi.
 
 ## Parameter [REQUIRED]
 
 - `mode` — string — default `"auto"` — opsi mode profiling (`"auto"` | `"generate"` | `"refresh"` | `"migrate"` | `"patch"`). Mode `"auto"` mendeteksi keberadaan dan kepemilikan `.claude/profile/frontenddev/index.json` serta profil lama di `.claude/profile/` secara otomatis. `"patch"` tidak pernah dipilih `auto`: ia diminta eksplisit bersama `reported_drift` dan hanya menambah baris `drift.md` (Phase P).
-- `stack` — string — default `"auto"` — paksa `<stack-id>` bila deteksi Phase 0 ambigu; nilai sah = daftar di `stacks/_CONTRACT.md` (`react-vite`, `react-native`, `sveltekit`, `svelte-vite`).
+- `stack` — string — default `"auto"` — paksa `<stack-id>` bila deteksi Phase 0 ambigu; nilai sah = daftar di `stacks/_CONTRACT.md` (`react-vite`, `react-native`, `sveltekit`, `svelte-vite`, `nextjs`).
 - `force` — boolean — default `false` — bila `true`, Phase 1 melewati konfirmasi REFRESH dan langsung menulis ulang. Dipakai `frontend:lead` saat merutekan lane `PROFILE` secara otomatis: rute itu berangkat tanpa user pernah meminta profiling, jadi titik henti interaktif di tengahnya menggantung tanpa pertanyaan yang user tahu asal-usulnya. `force` tidak pernah berlaku atas profil milik plugin lain atau lokasi lama `.claude/profile/`; keduanya ditolak prasyarat atau dialihkan ke MIGRATE.
 - `profile_dir` — string — default `".claude/profile/frontenddev"` — hanya untuk kompatibilitas; nilai lain ditolak skrip prasyarat (Check 3 `FAIL`) karena hook dan seluruh skill membaca `.claude/profile/frontenddev/`.
 - `target_app` — string — default `""` — nama package atau path sub-aplikasi monorepo (misal: `apps/web`) bila ingin memfokuskan pemindaian layer pada modul spesifik.
@@ -33,7 +33,7 @@ Pemindaian profil codebase dieksekusi sekuensial melalui 8 fase inspeksi read-on
 
 Tetapkan `<stack-id>` secara deterministik [REQUIRED]:
 
-1. Ambil `<stack-id>` dari baris `Terselesaikan:` skrip prasyarat. Skrip memakai urutan pemutus yang sama dengan `references/framework-matrix.md` bagian 2 dan `hooks/detect.py`: manifest dibaca dari `dependencies` + `devDependencies` (bukan `overrides`/`peerDependenciesMeta`) di root, workspace terdeklarasi, `apps/*`, `packages/*`, `services/*`, dan anak langsung root; `next` hadir → di luar cakupan; `react-native`/`expo` → `react-native`; `@sveltejs/kit` → `sveltekit`; `svelte` tanpa kit + penanda Vite (`vite` atau `vite.config.*`) → `svelte-vite`; `react` + penanda Vite → `react-vite`; React/Svelte tanpa Vite (CRA, Rollup) → di luar cakupan.
+1. Ambil `<stack-id>` dari baris `Terselesaikan:` skrip prasyarat. Skrip memakai urutan pemutus yang sama dengan `references/framework-matrix.md` bagian 2 dan `hooks/detect.py`: manifest dibaca dari `dependencies` + `devDependencies` (bukan `overrides`/`peerDependenciesMeta`) di root, workspace terdeklarasi, `apps/*`, `packages/*`, `services/*`, dan anak langsung root; `next` hadir → `nextjs` (apa pun penanda lain); `react-native`/`expo` → `react-native`; `@sveltejs/kit` → `sveltekit`; `svelte` tanpa kit + penanda Vite (`vite` atau `vite.config.*`) → `svelte-vite`; `react` + penanda Vite → `react-vite`; React/Svelte tanpa Vite (CRA, Rollup) → di luar cakupan.
 2. Evaluasi vonisnya:
    - Nol stack: hentikan, sebutkan manifest yang diperiksa. Dilarang membuat profil palsu pada repo non-frontend.
    - Lebih dari satu stack (monorepo `apps/web` + `apps/mobile`): minta user memilih satu `<stack-id>` utama lewat `stack` dan `target_app`.
@@ -151,7 +151,7 @@ Tulis `<repo>/.claude/profile/frontenddev/` persis mengikuti skema, format, dan 
 - **BUKTI FAKTA KONFIGURASI MUTLAK**: Dilarang mencatat library atau stack tanpa bukti nyata pada file `package.json` atau file konfigurasi framework.
 - **LARANGAN BASELINE PALSU**: Dilarang mencatat baseline "OK (0 errors)" tanpa benar-benar menjalankan perintah verifikasi di terminal.
 - **INTEGRITAS BERKAS PROFIL**: Dilarang menghilangkan satu pun dari `index.json` dan sembilan berkas `.md`. Berkas berdata nihil tetap ditulis berisi `tidak terdeteksi`; yang absen dibaca gerbang sebagai profil rusak.
-- **SATU ADAPTER PER PROFIL**: Resep pemindaian diambil dari satu `stacks/<stack-id>.md`; dilarang mencampur resep stack lain, dan dilarang memprofil repo Next.js.
+- **SATU ADAPTER PER PROFIL**: Resep pemindaian diambil dari satu `stacks/<stack-id>.md`; dilarang mencampur resep stack lain. Repo `nextjs` yang hanya punya `pages/` (Pages Router) tetap diprofil, tetapi ketiadaan App Router dicatat di `drift.md` dan laporan Phase 0 karena resep adapter tidak berlaku untuknya.
 - **FIELD STACK WAJIB**: Profil tanpa field `stack` valid di `index.json` membuat gate dan seluruh skill hilir gagal memuat adapter; dilarang serah terima dalam keadaan itu.
 - **PRESERVASI CATATAN MANUAL**: Pada mode REFRESH, `manual-notes.md` dilarang ditimpa atau dihapus. Berkas itu satu-satunya pengecualian tulis ulang penuh.
 - **REFRESH TULIS ULANG PENUH**: Dilarang merge parsial pada mode REFRESH (tidak berlaku untuk PATCH, yang hanya menambah baris `drift.md` dan tidak menghapus apa pun); sembilan berkas selain `manual-notes.md` lahir kembali dari pemindaian segar, dan baris Drift yang resep `deteksi`-nya nol hit dicabut hanya atas persetujuan user.
@@ -175,7 +175,7 @@ Tulis `<repo>/.claude/profile/frontenddev/` persis mengikuti skema, format, dan 
 | "Berkas profil yang datanya nihil tidak usah ditulis" | Berkas absen tidak dapat dibedakan dari profil yang gagal ditulis di tengah; tulis `tidak terdeteksi`. |
 | "Catatan manual user di profil lama saya bersihkan saja" | Catatan manual memuat business context berharga yang ditambahkan oleh developer manusia. |
 | "Ini Svelte, tapi resep grep React masih bisa dipakai" | Penanda `use*Page` tidak ada di Svelte; profil berisi nol hit dan hilir menebak. Satu adapter per profil. |
-| "Ada `next` di manifest, tapi ada `react` juga, profil saja" | Next.js di luar cakupan plugin; profil yang lahir memaksa gate merutekan repo yang tidak dilayani. |
+| "Ada `next` dan `vite` di manifest, pakai resep `react-vite` saja" | `next` menang: batas server/client, Server Action, dan rute `app/**` tidak punya resep di adapter SPA; profil berisi nol hit dan hilir menebak. |
 
 ## Output [REQUIRED]
 
@@ -206,7 +206,6 @@ Isi profil — surface map, invariant, layer adoption — sengaja tidak disalin 
 | Manifest tidak ditemukan | Hentikan; laporkan target bukan proyek frontend Node.js yang valid. Jangan buat berkas apa pun. |
 | Manifest rusak | Laporkan pesan kegagalan parsing beserta path manifest-nya dan minta user memverifikasi integritasnya. Manifest yang tidak dapat di-parse terbaca sebagai nol dependensi, dan repo yang benar divonis "di luar cakupan". |
 | Stack tidak terdeteksi | Hentikan di Phase 0, sebutkan manifest yang diperiksa, jangan buat berkas apa pun. |
-| Manifest memuat `next` | Hentikan; Next.js di luar cakupan plugin. Profil yang lahir memaksa gate merutekan repo yang tidak dilayani adapter mana pun. |
 | Stack ambigu di monorepo | Minta user memilih satu `<stack-id>` utama lewat `stack` dan `target_app`. |
 | Adapter `stacks/<stack-id>.md` tidak ada | Hentikan dan laporkan stack belum didukung plugin. |
 | Perintah verifikasi macet (> 5 menit) | Batalkan proses terminal, catat `TIMEOUT / UNVERIFIED` di baseline, lanjutkan pemindaian layer statis. |

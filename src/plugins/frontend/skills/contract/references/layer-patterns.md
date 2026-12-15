@@ -30,7 +30,7 @@ Panduan arsitektur layer frontend 5-tier (Presentation, Controller, View-Model, 
 
 - **DTO** memuat nama field persis seperti backend (snake_case bila backend snake_case); tidak ada transformasi.
 - **Service** menerima parameter primitif/DTO dan mengembalikan `Promise<DTO>`; tidak menyimpan state; memakai client bersama repo (`layer-adoption.md` profil).
-- **API layer** memegang query key factory, `staleTime`/`gcTime`, dan invalidasi di `onSettled`; **nol** side-effect UI. Di SvelteKit dengan `load` bawaan, layer ini adalah `+page.ts`/`+page.server.ts` dan invalidasinya `invalidate('app:<key>')`.
+- **API layer** memegang query key factory, `staleTime`/`gcTime`, dan invalidasi di `onSettled`; **nol** side-effect UI. Di SvelteKit dengan `load` bawaan, layer ini adalah `+page.ts`/`+page.server.ts` dan invalidasinya `invalidate('app:<key>')`. Di Next.js dengan Server Action, layer ini adalah `<aksi>.action.ts` (`'use server'`) dan invalidasinya `revalidatePath`/`revalidateTag`.
 - **View-Model** adalah fungsi murni dari DTO ke `*UI` — teruji tanpa render, tanpa akses jaringan. Format uang, tanggal, badge, dan label hidup di sini.
 - **Controller** mengikat query + View-Model + state lokal (modal, filter, form) dan mengeksekusi navigasi/toast **di handler**, bukan di API layer.
 - **Presentation** menerima `*UI` dan handler; tidak memicu fetch mandiri; merender 6 cabang state dari flag Controller.
@@ -52,6 +52,12 @@ Dibaca dari `## Layer taxonomy` dan `## UI & navigation surface` adapter; ringka
 - **Server vs Client Boundary**: `+page.server.ts` / `$lib/server/**` memuat data awal dan rahasia; `.svelte` dan `+page.ts` universal. Kontrak wajib menyebut di sisi mana Service dipanggil.
 - **`load` sebagai API layer**: bila repo memakai `load` alih-alih TanStack, `# Architecture` menyebut key `invalidate('app:<key>')` per entitas.
 - **Global Error Boundary**: `+error.svelte` pada segmen rute yang memuat `load` berpotensi gagal.
+
+### Next.js App Router (`nextjs`):
+- **Server vs Client Component**: `page.tsx`/`layout.tsx` adalah Server Component bawaan; Controller dan Presentation interaktif ber-`'use client'`. Kontrak wajib menyebut di sisi mana Service dipanggil dan modul mana `server-only`.
+- **Server Action sebagai API layer**: bila mutasi lewat Server Action, `# Architecture` menyebut path/tag `revalidatePath`/`revalidateTag` per entitas serta validasi skema dan cek sesi di dalam action.
+- **Props lintas batas**: data dari Server ke Client Component berbentuk `*UI` serializable; env client hanya `NEXT_PUBLIC_*`.
+- **Error & loading boundary**: `error.tsx` dan `loading.tsx` pada segmen rute yang mengambil data di server.
 
 ### React Native & Mobile (`react-native`):
 - **App Lifecycle & Focus**: refetch saat layar aktif kembali lewat `useFocusEffect`.

@@ -44,9 +44,9 @@ Satu-satunya berkas mesin di profil. `hooks/detect.py` dan skrip prasyarat tiap 
 {
   "plugin": "frontenddev",
   "project": "<nama repo>",
-  "stack": "<react-vite | react-native | sveltekit | svelte-vite>",
-  "platform": "<React SPA (Vite) | React Native (Expo / Bare) | SvelteKit | Svelte SPA (Vite)>",
-  "framework": "<React 19.0 + Vite 6.0 | Expo SDK 52 | SvelteKit 2.8 + Svelte 5.2>",
+  "stack": "<react-vite | react-native | sveltekit | svelte-vite | nextjs>",
+  "platform": "<React SPA (Vite) | React Native (Expo / Bare) | SvelteKit | Svelte SPA (Vite) | Next.js (App Router)>",
+  "framework": "<React 19.0 + Vite 6.0 | Expo SDK 52 | SvelteKit 2.8 + Svelte 5.2 | Next.js 15.5 + React 19.1>",
   "source_root": "src",
   "workspace": "<single | monorepo>",
   "target_app": "<kosong bila single; mis. apps/web pada monorepo>",
@@ -60,14 +60,14 @@ Satu-satunya berkas mesin di profil. `hooks/detect.py` dan skrip prasyarat tiap 
 
 ## 2. `.claude/profile/frontenddev/stack.md`
 
-- **Platform**: `<React SPA (Vite) | React Native (Expo / Bare) | SvelteKit | Svelte SPA (Vite)>`
-- **Framework Version**: React `<18.x | 19.x>` / Svelte `<4.x | 5.x>`, Vite `<5 | 6>`, Expo SDK `<51 | 52>`, SvelteKit `<2.x>`
+- **Platform**: `<React SPA (Vite) | React Native (Expo / Bare) | SvelteKit | Svelte SPA (Vite) | Next.js (App Router)>`
+- **Framework Version**: React `<18.x | 19.x>` / Svelte `<4.x | 5.x>`, Vite `<5 | 6>`, Expo SDK `<51 | 52>`, SvelteKit `<2.x>`, Next.js `<14.x | 15.x | 16.x>`
 - **Language**: TypeScript `<versi>` (Compiler: `strict: true`, `noImplicitAny: true`, `jsx: react-jsx` | `extends: ./.svelte-kit/tsconfig.json`)
 - **Path Aliases**: `<@/* → src/* | $lib → src/lib | ~/* → src/*>`
 - **Package Manager**: `<pnpm | yarn | npm | bun>` (Lockfile: `pnpm-lock.yaml | yarn.lock | package-lock.json | bun.lockb`)
-- **Router**: `<React Router | TanStack Router | Expo Router | React Navigation | SvelteKit file-system | svelte-spa-router>`
+- **Router**: `<React Router | TanStack Router | Expo Router | React Navigation | SvelteKit file-system | Next.js App Router `app/**` | svelte-spa-router>`
 - **State Management**: `<Zustand | Redux Toolkit | Jotai | rune $state module | svelte/store | Context>`
-- **Query Layer**: `<TanStack Query v5 | TanStack Svelte Query | SvelteKit load + invalidate>`
+- **Query Layer**: `<TanStack Query v5 | TanStack Svelte Query | SvelteKit load + invalidate | Next.js Server Component fetch + Server Action/revalidate>`
 - **Styling Engine**: `<Tailwind CSS v3/v4 | NativeWind v4 | StyleSheet | Tamagui | CSS Modules | scoped <style>>`
 - **UI Component Library**: `<Radix UI / shadcn/ui | shadcn-svelte / bits-ui | React Native Paper | Gluestack | Custom UI>`
 
@@ -80,7 +80,7 @@ Satu-satunya berkas mesin di profil. `hooks/detect.py` dan skrip prasyarat tiap 
 - **Features Path**: `src/features/<feature-name>/` (SvelteKit: `src/lib/features/<feature-name>/`)
   - `dto/`: Antarmuka payload backend (`*.dto.ts`)
   - `services/`: Modul transport HTTP murni (`*.service.ts`)
-  - `<api layer>/`: `hooks/api/use*Query.ts` (React) | `api/*.query.ts` (Svelte) | `+page.ts` `load` (SvelteKit)
+  - `<api layer>/`: `hooks/api/use*Query.ts` (React) | `api/*.query.ts` (Svelte) | `+page.ts` `load` (SvelteKit) | `actions/*.action.ts` Server Action (Next.js)
   - `<view-model>/`: `hooks/view-model/use*ViewModel.ts` (React) | `view-model/*.vm.ts` (Svelte)
   - `<controller>/`: `hooks/use*Page.ts` / `use*Screen.ts` (React) | `controllers/*.controller.svelte.ts` (Svelte)
   - `pages/` | `screens/` | `components/`: Komponen presentasi (`*Page.tsx`, `*Screen.tsx`, `*.svelte`)
@@ -117,7 +117,7 @@ Pelanggaran = blocker, bukan gaya.
 3. **Query Key Factory Array Discipline**: Query key wajib memakai array factory terpusat (`ORDER_KEYS.all`, `ORDER_KEYS.detail(id)`), dilarang raw string concatenation.
 4. **Mandatory 6-State Branches for Async Screens**: Setiap layar asinkron wajib menyediakan state: normal, loading (skeleton berdimensi, CLS aman), kosong, error + aksi retry, initial, stale/mutating.
 5. **Strict Design Token Theme Usage**: Styling wajib menggunakan token tema, dilarang arbitrary hardcoded styling.
-6. **Framework Boundary Scoping**: `<sesuai adapter — React Native: SafeAreaInsets dan touch target ≥44dp; SvelteKit: nol import `$lib/server`/`$env/static/private` di client; SPA Vite: env hanya `VITE_*`>`.
+6. **Framework Boundary Scoping**: `<sesuai adapter — React Native: SafeAreaInsets dan touch target ≥44dp; SvelteKit: nol import `$lib/server`/`$env/static/private` di client; Next.js: `'use client'` hanya di daun interaktif, nol import `server-only` di client, env client hanya `NEXT_PUBLIC_*`; SPA Vite: env hanya `VITE_*`>`.
 
 Invariant yang repo-nya belum patuhi tetap ditulis sebagai invariant; ketidakpatuhannya dicatat di `drift.md`. Menurunkannya jadi "tidak berlaku" karena repo melanggarnya membuat profil melegalkan pelanggaran yang sedang berjalan.
 
@@ -163,7 +163,7 @@ Status sah: `OK (...)`, `FAIL (<n> errors)`, `UNVERIFIED_ENV_NOT_READY`, `TIMEOU
 
 Aspek yang terbelah tanpa mayoritas dicatat di sini hanya sesudah user memilih gayanya di Phase 3; gaya yang kalah pindah ke `drift.md` dengan `bukti user`.
 
-**Persisted state & storage.** Storage engine: `<MMKV (Mobile) / LocalStorage (Web) / cookies (SvelteKit server) / SecureStore (auth token)>`. Registered keys: `@auth_token`, `@refresh_token`, `@user_preferences`, `@draft_form_state` — daftar ini yang mencegah brief baru menabrak key yang sudah dipakai, dan tabrakannya tidak pernah gagal saat compile.
+**Persisted state & storage.** Storage engine: `<MMKV (Mobile) / LocalStorage (Web) / cookies (SvelteKit/Next.js server) / SecureStore (auth token)>`. Registered keys: `@auth_token`, `@refresh_token`, `@user_preferences`, `@draft_form_state` — daftar ini yang mencegah brief baru menabrak key yang sudah dipakai, dan tabrakannya tidak pernah gagal saat compile.
 
 **Shared HTTP client.** `<Axios instance | ky | fetch wrapper>` di `src/services/api.ts` dengan request interceptor (Bearer token) dan response interceptor (auto-refresh token pada 401). Base URL via env variable (`VITE_*` / `PUBLIC_*` / `EXPO_PUBLIC_*`).
 

@@ -33,7 +33,7 @@ user-invocable: false
 
 ### Phase 1 — Orientasi Design System
 
-Utamakan komponen yang sudah ada (`references/ui-patterns.md`). Web (`react-vite`, `sveltekit`, `svelte-vite`): responsif, fokus keyboard terlihat. Mobile (`react-native`): safe area pada container root, area sentuh ≥44×44 dp, keyboard avoidance.
+Utamakan komponen yang sudah ada (`references/ui-patterns.md`). Web (`react-vite`, `sveltekit`, `svelte-vite`, `nextjs`): responsif, fokus keyboard terlihat. Mobile (`react-native`): safe area pada container root, area sentuh ≥44×44 dp, keyboard avoidance.
 
 ### Phase 2 — Klarifikasi Visual
 

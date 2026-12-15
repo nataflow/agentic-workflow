@@ -27,7 +27,7 @@ PERAN = {"backenddev": "BE", "frontenddev": "FE"}
 NAMA_PLUGIN = {"backenddev": "backend", "frontenddev": "frontend"}
 STACKS = {
     "backenddev": ("java-spring", "go", "node", "bun", "rust", "php", "php-codeigniter"),
-    "frontenddev": ("react-vite", "react-native", "sveltekit", "svelte-vite"),
+    "frontenddev": ("react-vite", "react-native", "sveltekit", "svelte-vite", "nextjs"),
 }
 SKIP_DIRS = {"node_modules", "vendor", "target", "build", "dist", "out", ".git", "docs",
              "example", "examples", "fixtures", "test", "tests", "e2e", "playground", "demo"}

@@ -7,7 +7,7 @@ React Native — Expo (Expo Router atau React Navigation) maupun Bare CLI. Ditul
 Manifest: `package.json` di root atau satu tingkat workspace (`apps/mobile`, `apps/app`).
 
 - **Penanda wajib**: `react-native` di `dependencies`. `expo` hadir → varian Expo; `ios/` dan `android/` hadir tanpa `expo` → Bare CLI.
-- **Pengecualian**: `next` hadir di manifest yang sama → bukan stack plugin ini; hentikan.
+- **Pengecualian**: `next` hadir di manifest yang sama → `nextjs`, bukan stack ini.
 - **Pemutus terhadap `react-vite`**: `react-native` menang atas `react`+`vite` dalam satu manifest (Expo web memakai Metro, bukan Vite).
 - **Pembuktian**: `grep -E '"(react-native|expo)"\s*:' package.json; ls app.json app.config.* metro.config.* babel.config.*`.
 - **Entry point**: Expo Router — `app/_layout.tsx` dan `app/index.tsx`; React Navigation — `App.tsx` + `src/navigation/`; Bare — `index.js` mendaftarkan `AppRegistry`.

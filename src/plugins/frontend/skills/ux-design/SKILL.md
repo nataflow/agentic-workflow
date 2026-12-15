@@ -30,7 +30,7 @@ user-invocable: false
 
 ### Phase 0 — Orientasi Navigasi & Profil
 
-- Baca `surface-map.md` profil dan `## UI & navigation surface` adapter `stacks/<stack>.md`: `react-vite` (React Router/TanStack, `/:id`/`$id`, loader guard) · `react-native` (Expo Router `app/**` atau React Navigation, `scheme`) · `sveltekit` (`src/routes/**`, `[id]`, grup `(app)`) · `svelte-vite` (library router repo).
+- Baca `surface-map.md` profil dan `## UI & navigation surface` adapter `stacks/<stack>.md`: `react-vite` (React Router/TanStack, `/:id`/`$id`, loader guard) · `react-native` (Expo Router `app/**` atau React Navigation, `scheme`) · `sveltekit` (`src/routes/**`, `[id]`, grup `(app)`) · `svelte-vite` (library router repo) · `nextjs` (`app/**`, `[id]`, grup `(app)`, intercepting route untuk modal).
 - Telusuri berkas rute terdekat via read ber-offset (≤30 baris) untuk penamaan parameter nyata. **Kuota sapuan gate**: 2 `Glob`+`Grep` dan 2 read ber-offset. Relasi lintas-berkas (pemilik layout, konsumen param), simbol tak ketemu, atau kuota habis → hidrasi `dispatcher/explorer.md` dan dispatch `code-explorer` (`subagent_type`: `frontend:code-explorer`); pakai pointer `file:baris` laporannya.
 - Parameter rute ber-query string atau filter kompleks → dokumentasikan format deserialisasi dan default-nya.
 
@@ -49,7 +49,7 @@ user-invocable: false
 | 4 | Flow Branches | sukses, gagal validasi, offline/timeout, permission, retry |
 | 5 | Data Demands | field yang dibutuhkan tiap layar, ber-ID `DD-{n}` |
 
-Mutasi asinkron menuntut cabang timeout, error koneksi, validasi server, dan *Coba Lagi*. `react-native` menuntut hardware back Android dan swipe-back iOS; `sveltekit` menuntut pembagian data `load` server vs client.
+Mutasi asinkron menuntut cabang timeout, error koneksi, validasi server, dan *Coba Lagi*. `react-native` menuntut hardware back Android dan swipe-back iOS; `sveltekit` menuntut pembagian data `load` server vs client; `nextjs` menuntut pembagian Server vs Client Component dan hasil Server Action.
 
 ### Phase 3 — Opsi Alur
 

@@ -1,24 +1,24 @@
 # Framework Matrix & Profiling Heuristics
 
-Panduan komparasi arsitektur empat stack yang didukung `frontend` (`react-vite`, `react-native`, `sveltekit`, `svelte-vite`) dan heuristik deteksi otomatis untuk skill `frontend:profile`. Detail per stack hidup di `../stacks/<stack-id>.md`; matriks ini hanya peta perbandingannya.
+Panduan komparasi arsitektur lima stack yang didukung `frontend` (`react-vite`, `react-native`, `sveltekit`, `svelte-vite`, `nextjs`) dan heuristik deteksi otomatis untuk skill `frontend:profile`. Detail per stack hidup di `../stacks/<stack-id>.md`; matriks ini hanya peta perbandingannya.
 
 ---
 
 ## 1. Multi-Stack Feature & Pattern Matrix
 
-| Fitur / Dimensi | `react-vite` | `react-native` (Expo / Bare) | `sveltekit` | `svelte-vite` |
-|---|---|---|---|---|
-| **Entry Point File** | `src/main.tsx` + `index.html` | `app/_layout.tsx` (Expo Router) / `App.tsx` + `index.js` | `src/routes/+layout.svelte` + `src/app.html` | `src/main.ts` + `index.html` |
-| **Routing System** | React Router / TanStack Router | Expo Router (`app/**`) / React Navigation (`src/navigation/`) | File-system `src/routes/**` (`+page`, `+layout`) | `svelte-routing` / `svelte-spa-router` / manual |
-| **Data Fetching** | TanStack Query di Controller | TanStack Query di Controller | TanStack Svelte Query atau `load` + `invalidate` | TanStack Svelte Query |
-| **Unit logika** | hook (`use*`) | hook (`use*`) | rune di `.svelte.ts` / store | rune di `.svelte.ts` / store |
-| **Styling Solution** | Tailwind / CSS Modules / Emotion | NativeWind / StyleSheet / Tamagui | Tailwind / `<style>` scoped | Tailwind / `<style>` scoped |
-| **State Persistence** | LocalStorage / IndexedDB | MMKV / AsyncStorage / SecureStore | LocalStorage (client) / cookies (server) | LocalStorage / IndexedDB |
-| **Batas framework** | `import.meta.env.VITE_*` | Metro tanpa typecheck; modul native | server/client boundary, `$lib/server`, `$env/static/private` | `import.meta.env.VITE_*` |
-| **Safe Area** | CSS viewport units | `react-native-safe-area-context` | CSS `env(safe-area-inset-*)` | CSS viewport units |
-| **Gestures / Back** | Browser back, `useBlocker` | `BackHandler`, swipe-back iOS, `beforeRemove` | Browser back, `beforeNavigate` | Browser back, guard router |
-| **Keyboard Avoidance** | Browser default | `KeyboardAvoidingView` | Browser default | Browser default |
-| **Typecheck** | `tsc --noEmit` | `tsc --noEmit` | `svelte-check` (bukan `tsc` saja) | `svelte-check` (bukan `tsc` saja) |
+| Fitur / Dimensi | `react-vite` | `react-native` (Expo / Bare) | `sveltekit` | `svelte-vite` | `nextjs` (App Router) |
+|---|---|---|---|---|---|
+| **Entry Point File** | `src/main.tsx` + `index.html` | `app/_layout.tsx` (Expo Router) / `App.tsx` + `index.js` | `src/routes/+layout.svelte` + `src/app.html` | `src/main.ts` + `index.html` | `app/layout.tsx` + `app/page.tsx` |
+| **Routing System** | React Router / TanStack Router | Expo Router (`app/**`) / React Navigation (`src/navigation/`) | File-system `src/routes/**` (`+page`, `+layout`) | `svelte-routing` / `svelte-spa-router` / manual | File-system `app/**` (`page`, `layout`, `[id]`) |
+| **Data Fetching** | TanStack Query di Controller | TanStack Query di Controller | TanStack Svelte Query atau `load` + `invalidate` | TanStack Svelte Query | TanStack Query di Controller atau fetch Server Component + Server Action |
+| **Unit logika** | hook (`use*`) | hook (`use*`) | rune di `.svelte.ts` / store | rune di `.svelte.ts` / store | hook (`use*`) di Client Component |
+| **Styling Solution** | Tailwind / CSS Modules / Emotion | NativeWind / StyleSheet / Tamagui | Tailwind / `<style>` scoped | Tailwind / `<style>` scoped | Tailwind / CSS Modules, `next/font` |
+| **State Persistence** | LocalStorage / IndexedDB | MMKV / AsyncStorage / SecureStore | LocalStorage (client) / cookies (server) | LocalStorage / IndexedDB | LocalStorage (client) / `cookies()` (server) |
+| **Batas framework** | `import.meta.env.VITE_*` | Metro tanpa typecheck; modul native | server/client boundary, `$lib/server`, `$env/static/private` | `import.meta.env.VITE_*` | `'use client'`/`'use server'`, `server-only`, `NEXT_PUBLIC_*` |
+| **Safe Area** | CSS viewport units | `react-native-safe-area-context` | CSS `env(safe-area-inset-*)` | CSS viewport units | CSS viewport units |
+| **Gestures / Back** | Browser back, `useBlocker` | `BackHandler`, swipe-back iOS, `beforeRemove` | Browser back, `beforeNavigate` | Browser back, guard router | Browser back, `beforeunload` (tanpa blocker resmi) |
+| **Keyboard Avoidance** | Browser default | `KeyboardAvoidingView` | Browser default | Browser default | Browser default |
+| **Typecheck** | `tsc --noEmit` | `tsc --noEmit` | `svelte-check` (bukan `tsc` saja) | `svelte-check` (bukan `tsc` saja) | `tsc --noEmit` |
 
 ---
 
@@ -27,8 +27,8 @@ Panduan komparasi arsitektur empat stack yang didukung `frontend` (`react-vite`,
 Urutan pemutus wajib dari yang paling spesifik; satu manifest hanya menghasilkan satu `<stack-id>`:
 
 ```bash
-# 0. Pengecualian — Next.js tidak dilayani plugin ini
-grep -qE '"next"\s*:' package.json && echo "UNSUPPORTED: next" && exit 1
+# 0. Next.js (App Router) — `next` menang atas penanda React/Vite/React Native
+grep -qE '"next"\s*:' package.json && echo "nextjs"
 
 # 1. React Native (Expo atau Bare)
 grep -qE '"(react-native|expo)"\s*:' package.json && echo "react-native"
@@ -62,6 +62,7 @@ grep -E '"svelte"\s*:\s*"[\^~]?5' package.json && echo "Svelte 5 runes" || echo 
 ```bash
 grep -E '"(react-router-dom|@tanstack/react-router|expo-router|@react-navigation/native|svelte-routing|svelte-spa-router)"' package.json
 test -d src/routes && echo "SvelteKit file-system routes"
+ls -d app src/app pages src/pages 2>/dev/null   # Next.js: app/ = App Router, pages/ saja = Pages Router (di luar resep)
 ```
 
 ### C. Deteksi query & state:
@@ -79,7 +80,7 @@ Daftar lengkap kelompok penanda per stack ada di `## Detection` adapter masing-m
 Pada struktur monorepo terpadu (Turborepo, Nx, pnpm workspaces):
 
 1. **Aplikasi Konsumen (`apps/*`)**:
-   - `apps/web`: Aplikasi web (`react-vite`, `sveltekit`, atau `svelte-vite`).
+   - `apps/web`: Aplikasi web (`react-vite`, `sveltekit`, `svelte-vite`, atau `nextjs`).
    - `apps/mobile`: Aplikasi seluler (`react-native`).
    - `apps/admin` / `apps/dashboard`: Panel administrasi internal.
 2. **Paket Bersama (`packages/*`)**:

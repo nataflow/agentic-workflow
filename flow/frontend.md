@@ -1,6 +1,6 @@
 # Alur Plugin `frontend`
 
-> Plugin `frontend` (v0.19.0, `src/plugins/frontend/.claude-plugin/plugin.json`) menangani kerja frontend di beberapa stack: React + Vite SPA, React Native/Expo, SvelteKit, dan Svelte + Vite. Next.js sengaja tidak dilayani. Isinya sepuluh skill dan lima subagent yang membawa permintaan kerja lewat rantai dokumen: akar `TASK.md` → `FLOW.md`/`UI.md` → `CONTRACT.md` → brief → eksekusi → `REVIEW.md` → `REPORT.md`. Tiap gate dikunci persetujuan user yang dimateraikan skrip `chain.py` sebagai kejadian `## Riwayat Rantai` di `TASK.md`, dan tiap hal yang dapat dicek mesin divonis validator, bukan diingat model. Dokumen taskdir (`frontenddev/docs/`) diabaikan git dan tidak pernah di-commit (Langkah 24). Yang di-commit hanya kode, laporan audit `frontenddev/reviews/`, dan profil, sedangkan cermin nataflow menjadi satu-satunya salinan dokumen taskdir di luar mesin kerja. Plugin ini dipakai di repo frontend yang terdeteksi hook `SessionStart`. Pintu masuknya selalu `/frontend:lead`. Hanya `lead`, `profile`, dan `review` yang muncul di menu `/`. Tujuh skill lainnya `user-invocable: false` dan dipanggil model lewat tool Skill (`README.md` § Ten Skills).
+> Plugin `frontend` (v0.19.0, `src/plugins/frontend/.claude-plugin/plugin.json`) menangani kerja frontend di beberapa stack: React + Vite SPA, React Native/Expo, SvelteKit, Svelte + Vite, dan Next.js (App Router). Isinya sepuluh skill dan lima subagent yang membawa permintaan kerja lewat rantai dokumen: akar `TASK.md` → `FLOW.md`/`UI.md` → `CONTRACT.md` → brief → eksekusi → `REVIEW.md` → `REPORT.md`. Tiap gate dikunci persetujuan user yang dimateraikan skrip `chain.py` sebagai kejadian `## Riwayat Rantai` di `TASK.md`, dan tiap hal yang dapat dicek mesin divonis validator, bukan diingat model. Dokumen taskdir (`frontenddev/docs/`) diabaikan git dan tidak pernah di-commit (Langkah 24). Yang di-commit hanya kode, laporan audit `frontenddev/reviews/`, dan profil, sedangkan cermin nataflow menjadi satu-satunya salinan dokumen taskdir di luar mesin kerja. Plugin ini dipakai di repo frontend yang terdeteksi hook `SessionStart`. Pintu masuknya selalu `/frontend:lead`. Hanya `lead`, `profile`, dan `review` yang muncul di menu `/`. Tujuh skill lainnya `user-invocable: false` dan dipanggil model lewat tool Skill (`README.md` § Ten Skills).
 
 ## Peta Komponen
 
@@ -43,7 +43,7 @@
 | `validate_audit.py` | script | Validator berkas audit `frontenddev/reviews/` | `skills/review/scripts/validate_audit.py` |
 | `migrate_profile.py` | script | Memindahkan profil frontend dari lokasi lama `.claude/profile/` | `skills/profile/scripts/migrate_profile.py` |
 | `docs_git.py` | script | Penanda ignore `frontenddev/docs/.gitignore`, status, dan migrasi sekali jalan dokumen taskdir yang masih ter-track. Salinan identik dengan `backend` | `skills/_common/docs_git.py` |
-| Stack adapter | referensi | `react-vite`, `react-native`, `sveltekit`, `svelte-vite`, masing-masing dengan tujuh seksi tetap. Kontraknya di `_CONTRACT.md` | `skills/profile/stacks/*.md` |
+| Stack adapter | referensi | `react-vite`, `react-native`, `sveltekit`, `svelte-vite`, `nextjs`, masing-masing dengan tujuh seksi tetap. Kontraknya di `_CONTRACT.md` | `skills/profile/stacks/*.md` |
 | Template prompt subagent | referensi | Prompt hidrasi yang dipakai tiap gate saat mendispatch subagent | `skills/<skill>/dispatcher/*.md` |
 
 Tujuh seksi adapter dan konsumennya (`README.md` § Stack Adapters):
@@ -227,7 +227,7 @@ flowchart TD
 - **Prasyarat**:
   - `check_preconditions.py [--mode] [--stack] [--profile-dir]` harus 6/6.
   - Baris `Terselesaikan:` menetapkan `<stack-id>` dan mode (`GENERATE`/`REFRESH`/`MIGRATE`/`PATCH`) secara deterministik.
-  - Repo di luar cakupan (Next.js, React/Svelte tanpa Vite) langsung FAIL.
+  - Repo di luar cakupan (React/Svelte tanpa Vite) langsung FAIL. Manifest ber-`next` selalu `nextjs`; repo yang hanya punya `pages/` tetap diprofil dengan catatan di `drift.md`.
 - **Langkah**:
   1. **Phase 0.** Deteksi stack mengikuti urutan pemutus yang sama dengan `hooks/detect.py`, lalu baca satu adapter `stacks/<stack-id>.md`.
   2. **Phase 1.** Terapkan mode:
@@ -547,7 +547,7 @@ Penulis dan penilai selalu berada di context terpisah. Sebabnya, penilai yang be
   - catatan status profil: lengkap, `ABSENT`/`OTHER_OWNER` (GENERATE; `EXPLORE_FACT` tetap berangkat tanpa profil), lokasi lama (MIGRATE), JSON rusak, `stack` tidak sah, field `plugin` asing, atau berkas hilang (REFRESH);
   - aturan `RULES`: `frontend:lead` jalan lebih dulu untuk tiap permintaan kerja, termasuk susulan kecil.
 - Gate boleh dilewati hanya untuk lima hal (`hooks/gate_text.py`): jawaban yang memasok informasi ke rute yang sudah diputuskan, pertanyaan pengetahuan umum, operasi VCS atas kerja yang sudah selesai, slash command atau skill yang diketik user dan bukan milik plugin `frontend` beserta susulannya (`/analyst:*`, `/product:*`, `/quickdev:*`, `/nataflow:*`, skill user seperti `/planning`, `/discus-mode`, `/ui-improvement`), dan opt-out sesi dari user ("abaikan hook", "jangan lewat plugin") yang berlaku sampai user meminta kembali ke gate.
-- Hook hanya menyala kalau profil frontend ada, atau manifest (root, workspace, `apps/*`, `packages/*`, `services/*`, anak langsung root, maksimal 200 kandidat) memuat penanda stack yang didukung. Next.js, CRA, dan React/Svelte tanpa Vite membuat hook diam.
+- Hook hanya menyala kalau profil frontend ada, atau manifest (root, workspace, `apps/*`, `packages/*`, `services/*`, anak langsung root, maksimal 200 kandidat) memuat penanda stack yang didukung. CRA dan React/Svelte tanpa Vite membuat hook diam.
 - **Opt-out** lewat berkas `.claude/workflow` yang berisi daftar plugin yang boleh menggerbangi repo, dipisah spasi, koma, atau baris. Kalau nama plugin ini tidak ada di dalamnya (termasuk berkas kosong), hook diam (`detect.py` `opted_out`).
 - **Root multi-repo** (21 F1): bila cwd bukan repo git dan punya ≥ 2 anak langsung ber-`.git` (mis. `wms/api`, `wms/frontend`), hook tidak menggerbangi. Bloknya hanya menyebut repo frontend di antara anak itu (dari profil atau manifest) beserta `/fullstack:explore`, karena skrip prasyarat skill frontend butuh repo git. Sejak 23 L5 penunjuk itu mencakup semua pemahaman kode repo anak dari root (peta, alur di dalam satu repo, jahitan lintas repo) dan menyebut bahwa subagent `Explore`/`general-purpose` bawaan tidak dipakai. Root tanpa anak frontend diam. Root multi-proyek (`company/<proyek>/<repo>`) di luar jangkauan deteksi dan tetap diam.
 - `detect.py` identik byte-per-byte dengan milik `backend` dan diimpor skrip prasyarat lewat `precondition_lib.py`, sehingga vonis hook sama dengan vonis skrip.
@@ -714,14 +714,13 @@ Plafon (reopen 3 per hop dan 6 per taskdir, eskalasi 2, revisi 2), epoch ronde r
   - UI dari nol tanpa codebase acuan → `frontend-design`.
   - Bug korektness, keamanan, atau efisiensi pada diff → `/code-review`.
   - Konvensi repo di luar rantai aktif → `frontend:review`.
-  - Next.js → di luar cakupan.
 
 ## Titik Gagal & Pemulihan
 
 | Kondisi | Penegak | Pemulihan |
 |---|---|---|
 | Profil tidak ada, tidak sah, tidak lengkap, atau di lokasi lama | hook + skrip prasyarat | Lead merutekan PROFILE (GENERATE/REFRESH/MIGRATE) lalu melanjutkan rute tertunda; `EXPLORE_FACT` berangkat tanpa profil |
-| Stack tidak didukung (Next.js, CRA, React/Svelte tanpa Vite) | `detect.py`, prasyarat profile | Berhenti. Tidak ada taskdir atau profil yang dibuat |
+| Stack tidak didukung (CRA, React/Svelte tanpa Vite) | `detect.py`, prasyarat profile | Berhenti. Tidak ada taskdir atau profil yang dibuat |
 | Working tree kotor, detached HEAD, rebase berhenti | prasyarat semua skill | User commit, stash, atau kembali ke branch sendiri. Plugin tidak pernah men-stash |
 | Berkas `frontenddev/docs/` masih ter-track (repo era git) | `taskdir_state.py` (`FAIL MIGRASI`), prasyarat `task` check 10, `chain.py root` | lead Failure path 7: `docs_git.py status`, `AskUserQuestion`, lalu `docs_git.py migrate --answer -` (ditambah `--terima-terbuka` bila user menerima taskdir era git yang masih terbuka tidak dilanjutkan). Commit migrasi hanya berisi penghapusan dari index; berkas tetap di disk |
 | Taskdir era git yang belum tuntas (tanpa `base_commit`, ber-centang atau ber-artefak) | `taskdir_state.py` `RUSAK` | `chain.py abandon` lalu taskdir baru. Taskdir era git ber-`REPORT.md` divonis `TUNTAS` (warisan) |

@@ -51,7 +51,7 @@ def _profile_note(v) -> str:
                 f"{lead} mode REFRESH sebelum rute lain.")
     if p.state in ("NO_STACK", "UNKNOWN_STACK"):
         return (f"`{PROFILE_DIR}index.json` TIDAK SAH: field `stack` = `{p.stack or 'kosong'}`, di luar "
-                f"react-vite, react-native, sveltekit, svelte-vite. {lead} mode REFRESH sebelum rute lain.")
+                f"react-vite, react-native, sveltekit, svelte-vite, nextjs. {lead} mode REFRESH sebelum rute lain.")
     if p.state == "BAD_PLUGIN":
         return (f"`{PROFILE_DIR}index.json` TIDAK SAH: field `plugin` = `{p.owner}`, bukan `frontend`. "
                 f"{lead} mode REFRESH sebelum rute lain.")

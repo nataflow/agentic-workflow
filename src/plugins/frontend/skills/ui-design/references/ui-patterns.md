@@ -6,13 +6,13 @@ Panduan pola tata letak, komponen interaktif, penanganan multi-state, standar ak
 
 ## 1. Platform-Specific Design Principles
 
-### Web Layout & Responsive Breakpoints (`react-vite`, `sveltekit`, `svelte-vite`):
+### Web Layout & Responsive Breakpoints (`react-vite`, `sveltekit`, `svelte-vite`, `nextjs`):
 - **Responsive Grid**: Mobile (< 640px), Tablet (768px - 1023px), Desktop (>= 1024px).
 - **Form Density**: Jarak antar baris input standar 16px (*spacious*) atau 12px (*dense*) dengan pesan validasi error merah di bawah field terkait.
 - **Scroll Container Isolation**: Batasi overflow scroll pada container daftar data agar navigasi header dan footer tetap sticky di viewport.
 - **Dialog vs Drawer**: Dialog modal di tengah untuk konfirmasi destruktif; Side Drawer untuk formulir panjang atau filter parameter sekunder.
 - **Form Validation States**: Tampilkan status validasi real-time (hijau/merah) dengan ikon konfirmasi di dalam input.
-- **SSR Awareness** (`sveltekit`): Skeleton dan state awal wajib deterministik agar markup server sama dengan client; nilai tergantung browser (tanggal lokal, lebar viewport) dirender sesudah mount.
+- **SSR Awareness** (`sveltekit`, `nextjs`): Skeleton dan state awal wajib deterministik agar markup server sama dengan client; nilai tergantung browser (tanggal lokal, lebar viewport) dirender sesudah mount.
 
 ### Mobile Layout Patterns (`react-native`):
 - **Safe Area Insets**: Selalu terapkan padding safe area pada container root layar untuk menghindari notch dan home indicator bar.

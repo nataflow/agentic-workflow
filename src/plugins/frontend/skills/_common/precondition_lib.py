@@ -45,7 +45,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import docs_git as _docs_git  # noqa: E402
 from verify_scope import SIDIK_FIELD  # noqa: E402
 
-KNOWN_STACKS = ("react-vite", "react-native", "sveltekit", "svelte-vite")
+KNOWN_STACKS = ("react-vite", "react-native", "sveltekit", "svelte-vite", "nextjs")
 TASKDIR_PATTERN = re.compile(r"^frontenddev/docs/\d{10}-[a-z0-9-]+$")
 PROFILE_FILES = ("index.json", "stack.md", "structure.md", "surface-map.md",
                  "invariants.md", "commands.md", "layer-adoption.md", "visual.md",
@@ -131,12 +131,8 @@ def detect_stack(manifest: Path) -> Optional[str]:
     return _detect.frontend_from_package(manifest)[0]
 
 
-def is_next(manifest: Path) -> bool:
-    return _detect.frontend_from_package(manifest)[1] == "next"
-
-
 def out_of_scope_reason(manifest: Path) -> str:
-    """`next` | `cra` | `react-tanpa-vite` | `svelte-tanpa-vite` | `manifest-rusak` | ''."""
+    """`cra` | `react-tanpa-vite` | `svelte-tanpa-vite` | `manifest-rusak` | ''."""
     return _detect.frontend_from_package(manifest)[1]
 
 

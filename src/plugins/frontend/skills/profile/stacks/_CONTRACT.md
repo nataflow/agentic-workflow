@@ -6,10 +6,10 @@ bawah ini, dengan judul persis seperti tertulis, berurutan, tanpa seksi tambahan
 `skills/profile/stacks/<stack-id>.md` relatif root plugin (skill menerimanya sebagai path absolut dari peta
 **Skrip:** SKILL.md-nya; `stacks/<stack-id>.md` dari sisi skill `profile`) yang dibaca di Phase 0 masing-masing.
 
-`<stack-id>` sah: `react-vite`, `react-native`, `sveltekit`, `svelte-vite`. Nilai ini identik dengan
+`<stack-id>` sah: `react-vite`, `react-native`, `sveltekit`, `svelte-vite`, `nextjs`. Nilai ini identik dengan
 field `stack` pada `.claude/profile/frontenddev/index.json` yang ditulis
-`frontend:profile`. Next.js **tidak** termasuk: manifest yang memuat `next` ditolak di
-`## Detection` semua adapter dan di `hooks/detect.py`.
+`frontend:profile`. Manifest yang memuat `next` selalu `nextjs` (App Router), apa pun penanda lain di
+manifest itu; `## Detection` adapter lain dan `hooks/detect.py` memakai pemutus yang sama.
 
 ## Aturan penulisan
 
@@ -66,7 +66,7 @@ Sumber tunggal nama dimensi. Adapter memakai kolom **Slug** sebagai `#### <slug>
 
 ### 1. `## Detection` — konsumen: `frontend:profile`, `hooks/detect.py`
 
-Berkas manifest yang menandai stack, dependensi penanda framework, penanda pengecualian (`next`),
+Berkas manifest yang menandai stack, dependensi penanda framework, penanda yang mengalihkan ke stack lain (mis. `next` → `nextjs`),
 dan aturan pemutus saat lebih dari satu penanda hadir. Wajib memuat perintah konkret yang membuktikan
 penanda itu ada di repo, bukan sekadar daftar nama berkas. Sertakan penanda kelompok: router,
 state global, query/cache, styling, form & validasi, storage, test runner, bundler/config.

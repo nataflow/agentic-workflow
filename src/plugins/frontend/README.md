@@ -1,15 +1,15 @@
 # frontend
 
 Plugin Claude Code untuk kerja frontend lintas-stack — React + Vite SPA, React Native/Expo, SvelteKit,
-dan Svelte + Vite. Sepuluh skill dan lima subagent, dengan tiga aturan yang menyetir seluruh bentuknya:
-**keputusan ditulis ke file**, **repo dibaca sekali, di tempat yang hasilnya masih terpakai**, dan
-**yang dapat divonis mesin divonis skrip, bukan diingat model.**
+Svelte + Vite, dan Next.js (App Router). Sepuluh skill dan lima subagent, dengan tiga aturan yang
+menyetir seluruh bentuknya: **keputusan ditulis ke file**, **repo dibaca sekali, di tempat yang hasilnya
+masih terpakai**, dan **yang dapat divonis mesin divonis skrip, bukan diingat model.**
 
 Plugin ini sengaja generic — ia tidak tahu apa-apa tentang brand token, komponen, atau konvensi repo
 tempat dijalankan, dan tidak tahu stack mana yang dipakai sampai profil menyebutnya. Pengetahuan
 spesifik-repo hidup di `.claude/profile/frontenddev/`, disiapkan sekali lewat skill `profile`; pengetahuan
 spesifik-stack hidup di satu adapter `skills/profile/stacks/<stack-id>.md` yang dipilih dari field
-`stack` `index.json` profil itu. Next.js sengaja di luar cakupan.
+`stack` `index.json` profil itu.
 
 ## Ten Skills
 
@@ -364,6 +364,7 @@ tidak tersentuh. Kegagalannya tidak menahan gate maupun eksekusi.
 | `stack-id` | Cakupan | Penanda deteksi |
 |---|---|---|
 | `react-vite` | React SPA di atas Vite | `react` + `vite.config.*`, tanpa `next` |
+| `nextjs` | Next.js App Router (Server/Client Component, Server Action) | `next` (menang atas penanda lain) |
 | `react-native` | Expo (Expo Router / React Navigation) dan Bare CLI | `react-native` atau `expo` |
 | `sveltekit` | SvelteKit dengan Svelte 5 runes | `@sveltejs/kit` |
 | `svelte-vite` | Svelte SPA murni di atas Vite | `svelte` tanpa `@sveltejs/kit` |
@@ -430,7 +431,7 @@ ada di `hooks/gate_text.py`.
 - **Kapan menyuntik**: profil `.claude/profile/frontenddev/` ada, atau manifest (root git, workspace
   terdeklarasi, `apps/*`, `packages/*`, `services/*`, anak langsung root; maksimal 200 kandidat) memuat
   penanda stack yang didukung (tabel Stack Adapters). React dan Svelte non-Kit wajib bersama Vite;
-  `react-native`/`expo` dan `@sveltejs/kit` tidak. Next.js, CRA (`react-scripts`), serta React/Svelte
+  `react-native`/`expo`, `@sveltejs/kit`, dan `next` tidak. CRA (`react-scripts`) serta React/Svelte
   tanpa Vite di luar cakupan. Di tempat lain hook diam. Di repo fullstack, hook `backend` menyala
   juga dengan deteksinya sendiri; keduanya menyuntik bloknya masing-masing.
 - **Profil milik plugin lain** (`.claude/profile/index.json` lama milik `backend`) tidak pernah
@@ -480,4 +481,3 @@ berhenti di tiga tempat:
 | Bug korektness, keamanan, efisiensi pada diff | `/code-review` |
 | Kesesuaian arsitektur & konvensi repo di luar rantai aktif | `frontend:review` |
 | Backend yang dipanggil kontrak ini | `backend` |
-| Repo Next.js | di luar cakupan — tidak ada adapter, hook diam |

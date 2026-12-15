@@ -50,7 +50,6 @@ REFERENCES = ("references/framework-matrix.md", "templates/profile-template.md",
 STACK_CONTRACT = "stacks/_CONTRACT.md"
 # Alasan manifest di luar cakupan (`detect.frontend_from_package`) → kalimat laporan.
 OUT_OF_SCOPE = {
-    "next": "memuat `next` — Next.js di luar cakupan plugin",
     "cra": "Create React App (`react-scripts`) tanpa Vite — di luar cakupan plugin",
     "react-tanpa-vite": "memuat `react` tanpa penanda Vite — di luar cakupan plugin",
     "svelte-tanpa-vite": "memuat `svelte` tanpa penanda Vite (mis. Rollup) — di luar cakupan plugin",

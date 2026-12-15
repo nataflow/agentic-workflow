@@ -111,7 +111,7 @@ TEST_REQUIRED_DIRS = ("services/", "view-model/", "hooks/api/", "controllers/")
 TEST_FILE = re.compile(r"\.(test|spec)\.[a-z]+$", re.IGNORECASE)
 
 # Check K — penamaan lintas stack.
-REACT_STACKS = {"react-vite", "react-native"}
+REACT_STACKS = {"react-vite", "react-native", "nextjs"}
 SVELTE_STACKS = {"sveltekit", "svelte-vite"}
 REACT_HOOK_FILE = re.compile(r"/use[A-Z][A-Za-z0-9]*\.ts$")
 

@@ -7,7 +7,7 @@ React SPA di atas Vite (termasuk CRA yang sudah bermigrasi). Ditulis mengikuti `
 Manifest: `package.json` di root atau satu tingkat workspace (`apps/*`, `packages/*`).
 
 - **Penanda wajib**: `react` dan `react-dom` di `dependencies`, plus `vite` di `devDependencies` atau berkas `vite.config.{ts,js,mjs}`.
-- **Pengecualian**: `next` hadir → bukan stack ini dan bukan stack plugin ini; hentikan. `react-native` atau `expo` hadir → `react-native`.
+- **Pengecualian**: `next` hadir → `nextjs`. `react-native` atau `expo` hadir → `react-native`.
 - **Pembuktian**: `grep -E '"(react|react-dom)"\s*:' package.json && ls vite.config.*`.
 - **Entry point**: `src/main.tsx` (atau `src/index.tsx`) yang memanggil `createRoot`; `index.html` di root.
 - **Versi runtime**: `engines.node`, `.nvmrc`, `volta.node`; React dari `dependencies.react`.

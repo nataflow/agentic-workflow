@@ -10,7 +10,7 @@ Semua kerja berlangsung di percakapan utama.
 
 - Repo kecil di awal development, yang belum punya konvensi layer mapan dan belum perlu profil repo.
 - Perubahan kecil sampai menengah yang tidak butuh BRD/PRD, ledger approval, atau review subagent.
-- Stack yang tidak dilayani `backend`/`frontend`, mis. Next.js, FastAPI, Django, atau Rails.
+- Stack yang tidak dilayani `backend`/`frontend`, mis. Nuxt, FastAPI, Django, atau Rails.
 - Repo yang sudah memakai `backend`/`frontend`, untuk kerja yang sengaja dibuat ringan. Panggil
   `/quickdev:*` secara eksplisit (lihat Hidup Berdampingan).
 

@@ -28,7 +28,7 @@ PLUGINS = ("backenddev", "frontenddev")
 PLUGIN_NAMES = {"backenddev": "backend", "frontenddev": "frontend"}
 STACKS = {
     "backenddev": ("java-spring", "go", "node", "bun", "rust", "php", "php-codeigniter"),
-    "frontenddev": ("react-vite", "react-native", "sveltekit", "svelte-vite"),
+    "frontenddev": ("react-vite", "react-native", "sveltekit", "svelte-vite", "nextjs"),
 }
 PROFILE_ROOT = Path(".claude") / "profile"          # Opsi A: <root>/.claude/profile/<plugin>/
 PROFILE_FILES = {
@@ -87,7 +87,7 @@ class Verdict:
     source: str = ""            # "profile" atau path manifest
     profile: Profile = field(default_factory=lambda: Profile("ABSENT"))
     hits: List[Hit] = field(default_factory=list)
-    out_of_scope: List[Hit] = field(default_factory=list)   # frontend: next/cra/tanpa-vite
+    out_of_scope: List[Hit] = field(default_factory=list)   # frontend: cra/tanpa-vite
     opted_out: bool = False
     workspace: List[WorkspaceRepo] = field(default_factory=list)   # root multi-repo (21 F1)
     workspace_size: int = 0     # jumlah repo anak; 0 = bukan root multi-repo
@@ -208,13 +208,13 @@ def _gradle_is_spring(path: Path) -> bool:
 
 
 def frontend_from_package(pkg: Path) -> Tuple[Optional[str], str]:
-    """(stack, alasan_di_luar_cakupan). Penanda Vite wajib untuk react-vite/svelte-vite."""
+    """(stack, alasan_di_luar_cakupan). `next` menang atas penanda lain; Vite wajib untuk react-vite/svelte-vite."""
     data = _json(pkg)
     if data is None:
         return None, "manifest-rusak" if pkg.is_file() else ""
     deps = _keys(data, "dependencies", "devDependencies")
     if "next" in deps:
-        return None, "next"
+        return "nextjs", ""
     if deps & {"react-native", "expo"}:
         return "react-native", ""
     if "@sveltejs/kit" in deps:

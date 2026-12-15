@@ -67,7 +67,7 @@ View-Model, melainkan lapisan kosong yang menyamarkan kebocoran DTO.
 
 ## 8. API layer → `layer-adoption.md`
 
-Pemakaian query library (TanStack Query React/Svelte, atau `load` SvelteKit) dan konvensi query key.
+Pemakaian query library (TanStack Query React/Svelte, `load` SvelteKit, atau fetch Server Component + Server Action Next.js) dan konvensi query key.
 Catat apakah key disusun lewat **array factory terpusat** atau string mentah tersebar — perbedaan itu
 yang menentukan apakah invalidasi cache di brief hilir dapat ditulis sama sekali.
 
@@ -132,7 +132,8 @@ Pelanggaran = blocker, bukan gaya. Nilai tiap invariant terhadap kode nyata dan 
    ready, mutating.
 5. *Strict Design Token Theme* — kepatuhan pemakaian token warna, font, radius, spacing.
 6. *Framework Boundary Scoping* — batas yang dinyatakan adapter: SafeAreaInsets dan touch target
-   React Native, server/client boundary SvelteKit, env `VITE_*`/`PUBLIC_*` di SPA.
+   React Native, server/client boundary SvelteKit, `'use client'`/`server-only`/`NEXT_PUBLIC_*` Next.js,
+   env `VITE_*`/`PUBLIC_*` di SPA.
 
 Invariant yang repo-nya belum patuhi tetap ditulis sebagai invariant, dan ketidakpatuhannya masuk
 titik 18. Menurunkannya jadi "tidak berlaku" karena repo melanggarnya membuat profil melegalkan

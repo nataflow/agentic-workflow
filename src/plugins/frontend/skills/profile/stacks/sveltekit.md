@@ -7,7 +7,7 @@ SvelteKit (Svelte 5 runes, dengan catatan untuk Svelte 4 store). Ditulis mengiku
 Manifest: `package.json` di root atau satu tingkat workspace.
 
 - **Penanda wajib**: `@sveltejs/kit` di `devDependencies` (atau `dependencies`) bersama `svelte`, plus `svelte.config.js` dan `vite.config.*`.
-- **Pengecualian**: `next` hadir → bukan stack plugin ini; hentikan.
+- **Pengecualian**: `next` hadir → `nextjs`, bukan stack ini.
 - **Pemutus terhadap `svelte-vite`**: `@sveltejs/kit` hadir → `sveltekit`, apa pun plugin Vite lainnya.
 - **Pembuktian**: `grep -E '"@sveltejs/kit"\s*:' package.json && ls svelte.config.js`.
 - **Entry point**: `src/routes/+layout.svelte` dan `src/routes/+page.svelte`; `src/app.html` sebagai shell; `src/hooks.server.ts` untuk middleware server.

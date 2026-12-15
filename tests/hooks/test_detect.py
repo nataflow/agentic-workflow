@@ -109,6 +109,10 @@ CASES = {
     "F10": ("f10", lambda r: _files(r, {"frontend/package.json": REACT_VITE, "backend/package.json": EXPRESS}),
         None, None, {"stack": "node", "source": "backend/package.json"},
         {"stack": "react-vite", "source": "frontend/package.json"}),
+    # Next.js dilayani sejak frontend 0.22.0: `next` menang atas penanda React/Vite di manifest yang sama.
+    "F11": ("f11", lambda r: _files(r, {"package.json": json.dumps(
+        {"dependencies": {"next": "^15", "react": "^19", "react-dom": "^19"}, **VITE}), "src/app/layout.tsx": ""}),
+        None, None, None, {"stack": "nextjs", "source": "package.json"}),
     "A1": ("a1", lambda r: (_files(r, {"go.mod": GIN_GOMOD}), be_profile(r, "go")),
         None, None, {"stack": "go", "source": "profile", "state": "OK", "location": "own"}, None),
     "A2": ("a2", lambda r: (_files(r, {"package.json": REACT_VITE}), fe_profile(r, "react-vite")),

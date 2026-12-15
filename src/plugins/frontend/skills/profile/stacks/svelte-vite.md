@@ -7,7 +7,7 @@ Svelte SPA murni di atas Vite tanpa SvelteKit (Svelte 5 runes, dengan catatan un
 Manifest: `package.json` di root atau satu tingkat workspace.
 
 - **Penanda wajib**: `svelte` di `devDependencies`/`dependencies` bersama `@sveltejs/vite-plugin-svelte` dan `vite`, **tanpa** `@sveltejs/kit`.
-- **Pengecualian**: `next` hadir → bukan stack plugin ini; hentikan. `@sveltejs/kit` hadir → `sveltekit`.
+- **Pengecualian**: `next` hadir → `nextjs`. `@sveltejs/kit` hadir → `sveltekit`.
 - **Pembuktian**: `grep -E '"svelte"\s*:' package.json && ! grep -q '"@sveltejs/kit"' package.json && ls vite.config.*`.
 - **Entry point**: `src/main.ts` yang memanggil `mount(App, { target })` (Svelte 5) atau `new App({ target })` (Svelte 4); `index.html` di root.
 - **Versi runtime**: Svelte dari `devDependencies.svelte` (`^5` → runes; `^4` → store `$:`), Node dari `.nvmrc`/`engines`.

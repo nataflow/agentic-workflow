@@ -14,7 +14,7 @@ description: Gunakan ketika ada permintaan kerja baru atau susulan di repo front
 
 ## Precondition [REQUIRED]
 
-1. Repositori target adalah proyek frontend dari stack adapter `skills/profile/stacks/<stack-id>.md`: React + Vite SPA, React Native/Expo, SvelteKit, atau Svelte + Vite. Next.js tidak dilayani.
+1. Repositori target adalah proyek frontend dari stack adapter `skills/profile/stacks/<stack-id>.md`: React + Vite SPA, React Native/Expo, SvelteKit, Svelte + Vite, atau Next.js (App Router).
 2. Profil `.claude/profile/frontenddev/` ada dan `index.json`-nya ber-field `stack`; tidak ada → Failure path 1 (kecuali `EXPLORE_FACT`, yang berangkat tanpa profil).
 3. Git repo lokal, working tree bersih di luar laci `.explore/`/`.frontenddev/`. Dokumen taskdir `frontenddev/docs/` tidak di-commit: diabaikan git (penanda `frontenddev/docs/.gitignore` tulisan prasyarat `task`) dan dicerminkan ke nataflow. Masih ter-track git → Failure path 7 (migrasi).
 4. `python3` tersedia. Skrip: `taskdir_state.py` = `${CLAUDE_PLUGIN_ROOT}/skills/lead/scripts/taskdir_state.py`; `chain.py` = `${CLAUDE_PLUGIN_ROOT}/skills/_common/chain.py`; `journey.py` = `${CLAUDE_PLUGIN_ROOT}/skills/_common/journey.py`.
@@ -118,7 +118,7 @@ Handoff ke gate berikutnya — tutup satu baris: `LEAD — <lane> · sections <n
 ## Failure path
 
 1. **Profil tidak ada, tidak sah, tidak lengkap, atau di lokasi lama**: lane `EXPLORE_FACT` tetap berangkat tanpa profil (explorer terdegradasi, tanpa penanda `surface-map.md`) — pertanyaan penelusuran tidak membayar pemindaian dan baseline penuh. Lane lain: rute `PROFILE` ke `frontend:profile` tanpa titik henti konfirmasi — mode GENERATE (belum ada), REFRESH (`index.json` bukan JSON valid, `stack` di luar kontrak, atau berkas hilang), atau MIGRATE (profil frontend di `.claude/profile/` lama), sesuai baris `Terselesaikan:` skrip prasyaratnya — lalu lanjutkan rute tertunda. `force: true` hanya bila rute REFRESH menyala di atas profil frontend sendiri; tidak pernah atas profil milik plugin lain atau lokasi lama. Profil milik plugin lain di `.claude/profile/` dibiarkan dan dianggap tidak ada.
-2. **Stack tidak didukung**: manifest memuat `next`, atau React/Svelte tanpa Vite (CRA, Rollup) → hentikan, jangan buat taskdir. `stack` profil di luar `profile/stacks/_CONTRACT.md` bukan cabang ini: itu profil tidak sah → Failure path 1 (REFRESH).
+2. **Stack tidak didukung**: React/Svelte tanpa Vite (CRA, Rollup) → hentikan, jangan buat taskdir. `stack` profil di luar `profile/stacks/_CONTRACT.md` bukan cabang ini: itu profil tidak sah → Failure path 1 (REFRESH).
 3. **Ambiguitas monorepo**: fitur sama di lebih dari satu app → `AskUserQuestion` sebelum slug.
 4. **Taskdir RUSAK**: laporkan detail `taskdir_state.py` ke user; dilarang menulis ulang akar atau ledger. Jalan keluar menurut jenisnya (rute `next` skrip), selalu atas keputusan user lewat `AskUserQuestion`: akar ber-`TASK.md` (status asing, lane/sections tidak sah atau diubah tangan, ledger ≠ jadwal) → `chain.py abandon --reason <...>` lalu rumuskan ulang di taskdir baru, atau user sendiri memulihkan `TASK.md` ke isi sahnya (cermin nataflow); taskdir era git yang belum tuntas → hanya `chain.py abandon`; nama di luar pola atau artefak tanpa `TASK.md` (`chain.py` menolak keduanya) → user memindahkan direktori itu keluar `frontenddev/docs/` atau menghapusnya — bukan artefak rantai yang dapat dilanjutkan.
 5. **Izin tulis ditolak**: laporkan galat OS; minta user memeriksa izin direktori.

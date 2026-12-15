@@ -56,7 +56,7 @@ Aturan UX khusus platform seluler untuk menjamin kenyamanan navigasi sentuh; han
 | **Pull to Refresh** | Sediakan indikator refresh bawaan di bagian atas daftar untuk memicu pembaruan data secara manual. |
 | **Bottom Sheet Gestures** | Dukung gesture swipe down untuk menutup bottom sheet modal dengan spring animation halus. |
 
-Padanan web (`react-vite`, `sveltekit`, `svelte-vite`): tombol back browser dan `Esc` menggantikan hardware back; dirty guard memakai blocker router (`useBlocker`, `beforeNavigate`, guard router SPA) plus `beforeunload` untuk tutup tab.
+Padanan web (`react-vite`, `sveltekit`, `svelte-vite`, `nextjs`): tombol back browser dan `Esc` menggantikan hardware back; dirty guard memakai blocker router (`useBlocker`, `beforeNavigate`, guard router SPA; App Router `nextjs` tanpa blocker resmi → konfirmasi di handler Controller) plus `beforeunload` untuk tutup tab.
 
 ---
 
@@ -76,4 +76,4 @@ Padanan web (`react-vite`, `sveltekit`, `svelte-vite`): tombol back browser dan 
 - **Offline Banner**: Saat konektivitas internet terputus, tampilkan banner non-intrusif di atas layar dan nonaktifkan tombol aksi mutasi untuk mencegah error submit berulang.
 - **Automatic Query Retry**: Query daftar data mencoba memuat ulang hingga 3 kali secara eksponensial sebelum menampilkan error state dengan tombol manual *Coba Lagi*.
 - **Pending Mutation Queue**: Simpan mutasi data penting (misal like/bookmark) dalam antrian offline lokal untuk disinkronkan saat koneksi pulih.
-- **SSR First Paint** (`sveltekit`): data yang dimuat di `load` server tampil sebelum hidrasi; alur wajib menyatakan mana yang boleh terlihat sebelum client aktif (tombol aksi non-interaktif sampai hydrate).
+- **SSR First Paint** (`sveltekit`, `nextjs`): data yang dimuat di `load` server atau Server Component tampil sebelum hidrasi; alur wajib menyatakan mana yang boleh terlihat sebelum client aktif (tombol aksi non-interaktif sampai hydrate).

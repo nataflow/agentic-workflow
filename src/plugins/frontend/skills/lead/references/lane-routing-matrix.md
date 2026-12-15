@@ -29,7 +29,7 @@ Pada arsitektur monorepo (Turborepo, Nx, pnpm workspaces, Yarn workspaces):
 ```
 monorepo/
   ├── apps/
-  │   ├── web/          (react-vite / sveltekit / svelte-vite)
+  │   ├── web/          (react-vite / sveltekit / svelte-vite / nextjs)
   │   └── mobile/       (react-native — Expo / Bare)
   └── packages/
       ├── ui/           (Shared Component Library: Button, Card, Dialog)
@@ -40,7 +40,7 @@ monorepo/
 ### Heuristik Resolusi Path Otomatis:
 1. **Aplikasi Web**:
    - Pola pencarian: `apps/web/src/features/<feat>/**`, `apps/web/src/lib/features/<feat>/**` (SvelteKit), atau `apps/frontend/src/features/<feat>/**`.
-   - Konvensi router: dibaca dari `## UI & navigation surface` adapter — `src/routes/**` (React Router / SvelteKit `+page.svelte`) atau tabel rute library SPA.
+   - Konvensi router: dibaca dari `## UI & navigation surface` adapter — `src/routes/**` (React Router / SvelteKit `+page.svelte`), `app/**/page.tsx` (Next.js App Router), atau tabel rute library SPA.
 2. **Aplikasi Mobile (React Native / Expo)**:
    - Pola pencarian: `apps/mobile/src/features/<feat>/**` atau `apps/app/src/features/<feat>/**`.
    - Konvensi router: `apps/mobile/app/**` (Expo Router) atau `apps/mobile/src/navigation/**`.

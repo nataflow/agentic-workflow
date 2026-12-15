@@ -74,7 +74,7 @@ Setiap layar mengimplementasikan seluruh 6 cabang state: normal, loading (skelet
 ## 6. Dimension 6: Platform & Framework Boundary (`platform`)
 
 ### Target Periksa:
-Semantik batas framework dan platform yang dinyatakan `## Layer taxonomy` adapter dipatuhi — safe area, touch target ≥44 dp, hardware back (React Native); server/client boundary dan `browser` guard (SvelteKit); env `VITE_*` dan alias sinkron (SPA Vite).
+Semantik batas framework dan platform yang dinyatakan `## Layer taxonomy` adapter dipatuhi — safe area, touch target ≥44 dp, hardware back (React Native); server/client boundary dan `browser` guard (SvelteKit); `'use client'`, `server-only`, dan `NEXT_PUBLIC_*` (Next.js); env `VITE_*` dan alias sinkron (SPA Vite).
 
 ### Predikat pelanggaran:
 - Severity dan butir konkret **sepenuhnya milik adapter** (`#### platform`); dimensi ini `UNVERIFIED` bila adapter tidak ada.

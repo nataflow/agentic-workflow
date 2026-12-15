@@ -17,7 +17,7 @@ Daftar periksa verifikasi cepat (*quick checklist*) per layer dan format laporan
 ### A. DTO & Service Layer:
 - [ ] DTO interface dideklarasikan di `dto/*.dto.ts` feature.
 - [ ] Tidak ada penggunaan tipe `any` atau `as any` pada payload request/response.
-- [ ] Service menggunakan instance HTTP client bersama dari `layer-adoption.md` profil (SvelteKit `load`: `event.fetch`).
+- [ ] Service menggunakan instance HTTP client bersama dari `layer-adoption.md` profil (SvelteKit `load`: `event.fetch`; Next.js server: Service `server-only`).
 - [ ] Unit test service memverifikasi skenario sukses dan gagal (400, 401, 500).
 
 ### B. API Layer:
@@ -40,7 +40,7 @@ Daftar periksa verifikasi cepat (*quick checklist*) per layer dan format laporan
 - [ ] Komponen layar hanya memanggil Controller dan membagikan props ke anak komponen.
 - [ ] Komponen anak tidak memicu fetch query mandiri secara terisolasi.
 - [ ] Seluruh 6 cabang state (normal, loading, kosong, error, initial, stale/mutating) tertangani di tiap layar.
-- [ ] Batas platform adapter dipatuhi: safe area & touch target ≥44 dp (RN), nol import server-only (SvelteKit), env `VITE_*` (SPA).
+- [ ] Batas platform adapter dipatuhi: safe area & touch target ≥44 dp (RN), nol import server-only (SvelteKit, Next.js), env `VITE_*` (SPA) / `NEXT_PUBLIC_*` (Next.js).
 
 ---
 

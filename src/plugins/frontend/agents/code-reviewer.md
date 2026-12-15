@@ -49,7 +49,7 @@ Nilai baris yang berubah terhadap sembilan dimensi. Kandidat yang cocok lebih da
 3. **API Layer** — `[P1]` navigasi/toast di `onSuccess`/`onError`/`load`; `[P2]` `queryKey` literal tanpa factory; `[P2]` mutasi tanpa invalidasi.
 4. **State Scope & Ownership** — `[P2]` komponen anak memicu query per item; `[P2]` store global memegang form satu halaman; `[P3]` state lokal menduplikasi cache query.
 5. **UI & 6-State Branches** — `[P2]` error tanpa retry yang memanggil `refetch`; `[P2]` loading tanpa skeleton berdimensi; `[P2]` daftar tanpa cabang kosong; `[P3]` refetch latar tanpa indikator.
-6. **Platform & Framework Boundary** — butir dan severity sepenuhnya milik `#### platform` adapter (safe area/touch target RN, server/client SvelteKit, env `VITE_*`).
+6. **Platform & Framework Boundary** — butir dan severity sepenuhnya milik `#### platform` adapter (safe area/touch target RN, server/client SvelteKit dan Next.js, env `VITE_*`).
 7. **Error Handling** — `[P2]` `error.message` mentah ke pengguna; `[P3]` error boundary rute absen.
 8. **Performance & Leaks** — `[P2]` efek bersubscription tanpa cleanup; `[P3]` kalkulasi berat tanpa memo/derived.
 9. **Test Quality** — `[P1]` test tanpa `expect(`; `[P1]` `it.skip`/`test.only`; `[P1]` klaim typecheck hijau dari test hijau padahal adapter menyatakan test tidak memeriksa tipe; `[P3]` View-Model dites lewat render.

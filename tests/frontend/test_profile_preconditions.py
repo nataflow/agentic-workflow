@@ -71,6 +71,36 @@ def test_cra_out_of_scope_reason(make_repo):
     assert "react-scripts" in _check(out, 1)["summary"]
 
 
+NEXT = json.dumps({"dependencies": {"next": "^15", "react": "^19", "react-dom": "^19"}})
+EXPO = json.dumps({"dependencies": {"expo": "^52", "react-native": "0.76"}})
+
+
+def test_next_terdeteksi_nextjs_dengan_adapter(make_repo):
+    """Next.js dilayani sejak 0.22.0: Check 1 memvonis `nextjs`, Check 2 menemukan adapternya."""
+    root = make_repo({"package.json": NEXT, "src/app/layout.tsx": ""})
+    proc, out = _run(root)
+    assert _check(out, 1)["status"] == "PASS" and "`nextjs`" in _check(out, 1)["summary"], out
+    assert _check(out, 2)["status"] == "PASS" and "nextjs.md" in _check(out, 2)["summary"], out
+    assert out["stack"] == "nextjs"
+
+
+def test_next_dan_expo_di_monorepo_warn_multi_stack(make_repo):
+    root = make_repo({
+        "package.json": json.dumps({"private": True, "workspaces": ["apps/*"]}),
+        "apps/web/package.json": NEXT,
+        "apps/mobile/package.json": EXPO,
+    })
+    _proc, out = _run(root)
+    check1 = _check(out, 1)
+    assert check1["status"] == "WARN" and "react-native" in check1["summary"] + check1.get("remediation", ""), out
+
+
+def test_stack_nextjs_eksplisit_diterima(make_repo):
+    root = make_repo({"package.json": REACT_VITE})
+    _proc, out = _run(root, "--stack", "nextjs")
+    assert _check(out, 2)["status"] == "WARN" and "nextjs.md" in _check(out, 2)["summary"], out
+
+
 def test_downstream_ignores_backend_profile(make_repo):
     """ux-design tidak lagi membaca profil backend sebagai profil frontend."""
     root = make_repo(FULLSTACK)

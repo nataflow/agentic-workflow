@@ -131,7 +131,9 @@ def test_runtime_budget(tmp_path):
     ({"dependencies": {"react": "^18", "react-scripts": "5"}}, (None, "cra")),
     ({"dependencies": {"react": "^19"}}, (None, "react-tanpa-vite")),
     ({"devDependencies": {"svelte": "^4", "rollup": "^4"}}, (None, "svelte-tanpa-vite")),
-    ({"dependencies": {"next": "^14", "react": "^18"}}, (None, "next")),
+    ({"dependencies": {"next": "^14", "react": "^18"}}, ("nextjs", "")),
+    ({"dependencies": {"next": "^15", "react": "^19"}, "devDependencies": {"vite": "^6"}}, ("nextjs", "")),
+    ({"dependencies": {"next": "^15", "expo": "^52"}}, ("nextjs", "")),
     ({"dependencies": {"expo": "^51"}}, ("react-native", "")),
     ({"devDependencies": {"@sveltejs/kit": "^2"}}, ("sveltekit", "")),
 ])
