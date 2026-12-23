@@ -379,7 +379,7 @@ Urutan git: `plan` (tanpa commit; rencana diabaikan git) → `execute` → `revi
   | `frontend quickdev` | Hanya hook frontend yang menyala |
   | (berkas tidak ada) | Perilaku normal |
 
-- **analyst / backend:ticket.** Task tiket yang dicerminkan ke nataflow bisa menjadi task acuan quickdev (`plan_lock.py task --ref`): kartu tiket (description task) menjadi spesifikasi rencana, workdir quickdev menempel di task itu, dan task baru `done` bila seluruh workdir di bawahnya tuntas. Tanpa acuan, task cermin quickdev tetap task baru ber-`workdir_key`.
+- **analyst / backend:ticket / frontend:ticket.** Task tiket yang dicerminkan ke nataflow bisa menjadi task acuan quickdev (`plan_lock.py task --ref`): kartu tiket (description task) menjadi spesifikasi rencana, workdir quickdev menempel di task itu, dan task baru `done` bila seluruh workdir di bawahnya tuntas. Tanpa acuan, task cermin quickdev tetap task baru ber-`workdir_key`.
 - **Config nataflow bersama.** `.claude/nataflow.json` yang sama dibaca `analyst`, `backend`, dan `frontend`; quickdev tidak membaca `analyst/nataflow.json` lama.
 
 ## Titik Gagal & Pemulihan

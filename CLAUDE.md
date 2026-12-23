@@ -99,7 +99,8 @@ skeletons), `dispatcher/` (prompts used to dispatch subagents), `scripts/`, and 
   `backenddev/tickets/<YYMMDDhhmm>-<slug>/TICKET.md` under a self-ignoring `*` marker (never committed), seals it with
   the analyst `ticket_seal`, and mirrors READY tickets to nataflow as `{"source":"backenddev","ticket_key":…}`. It is
   accepted as `ticket_source` (`be_ticket_verdict`: READY + seal, no `elicitation`), and `sync_payload.ticket_key`
-  derives the same identity so the taskdir workdir attaches to the ticket's task. No `frontend:ticket` yet.
+  derives the same identity so the taskdir workdir attaches to the ticket's task. Its frontend
+  counterpart is `frontend:ticket` (step 43).
   `backend:discuss` (step 42) is a user-only (`disable-model-invocation: true`), gate-exempt, read-only discussion
   grounded in the profile; wide code tracing goes to `backend:discuss-explorer` (Read/Grep/Glob, inline prompt and
   return, read windows test-pinned to `code-explorer`, exempt from the 32 T1 prompt-file rule). It exits only to
@@ -119,6 +120,11 @@ skeletons), `dispatcher/` (prompts used to dispatch subagents), `scripts/`, and 
   `/frontend:lead lanjutkan <taskdir>` skips the sweep and routes by `taskdir_state.py --taskdir`. Decisions cross
   sessions in `{taskdir}/JOURNEY.md` (`_common/journey.py`, adapted from backend — `entries`/`teks_problem` are
   test-pinned identical), never read by any gate script; free text never goes into `## Riwayat Rantai`.
+  `frontend:ticket` (step 43) is the gate-free quick ticket, adapted from `backend:ticket`: same `ticket.py` subcommands
+  (plugin-neutral functions are test-pinned identical in `tests/frontend/test_43_tiket_cepat.py`), cards under
+  `frontenddev/tickets/`, never committed, mirrored as `{"source":"frontenddev","ticket_key":…}`. The last section is
+  `## Kebutuhan API` (`tidak ada`/`tersedia`/`menunggu backend`) instead of `## Dampak Kontrak`; `menunggu backend` makes
+  `lead` Phase 7 ask whether the API is ready. Accepted as `ticket_source` through `fe_ticket_verdict`.
 - **quickdev** — lightweight for small, early-stage repos: three skills `plan → execute → review`,
   no taskdir, no subagents, no repo profile. `plan` absorbs code tracing and clarification (scale `kecil`/`standar`,
   fast-path skip) and writes verification commands from the manifest into the plan's Section 4 table, which the seal

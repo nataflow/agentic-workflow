@@ -1,6 +1,6 @@
 # Alur Plugin `frontend`
 
-> Plugin `frontend` (v0.19.0, `src/plugins/frontend/.claude-plugin/plugin.json`) menangani kerja frontend di beberapa stack: React + Vite SPA, React Native/Expo, SvelteKit, Svelte + Vite, dan Next.js (App Router). Isinya sepuluh skill dan lima subagent yang membawa permintaan kerja lewat rantai dokumen: akar `TASK.md` → `FLOW.md`/`UI.md` → `CONTRACT.md` → brief → eksekusi → `REVIEW.md` → `REPORT.md`. Tiap gate dikunci persetujuan user yang dimateraikan skrip `chain.py` sebagai kejadian `## Riwayat Rantai` di `TASK.md`, dan tiap hal yang dapat dicek mesin divonis validator, bukan diingat model. Dokumen taskdir (`frontenddev/docs/`) diabaikan git dan tidak pernah di-commit (Langkah 24). Yang di-commit hanya kode, laporan audit `frontenddev/reviews/`, dan profil, sedangkan cermin nataflow menjadi satu-satunya salinan dokumen taskdir di luar mesin kerja. Plugin ini dipakai di repo frontend yang terdeteksi hook `SessionStart`. Pintu masuknya selalu `/frontend:lead`. Hanya `lead`, `profile`, dan `review` yang muncul di menu `/`. Tujuh skill lainnya `user-invocable: false` dan dipanggil model lewat tool Skill (`README.md` § Ten Skills).
+> Plugin `frontend` (v0.19.0, `src/plugins/frontend/.claude-plugin/plugin.json`) menangani kerja frontend di beberapa stack: React + Vite SPA, React Native/Expo, SvelteKit, Svelte + Vite, dan Next.js (App Router). Isinya sebelas skill dan lima subagent yang membawa permintaan kerja lewat rantai dokumen: akar `TASK.md` → `FLOW.md`/`UI.md` → `CONTRACT.md` → brief → eksekusi → `REVIEW.md` → `REPORT.md`. Tiap gate dikunci persetujuan user yang dimateraikan skrip `chain.py` sebagai kejadian `## Riwayat Rantai` di `TASK.md`, dan tiap hal yang dapat dicek mesin divonis validator, bukan diingat model. Dokumen taskdir (`frontenddev/docs/`) diabaikan git dan tidak pernah di-commit (Langkah 24). Yang di-commit hanya kode, laporan audit `frontenddev/reviews/`, dan profil, sedangkan cermin nataflow menjadi satu-satunya salinan dokumen taskdir di luar mesin kerja. Plugin ini dipakai di repo frontend yang terdeteksi hook `SessionStart`. Pintu masuknya selalu `/frontend:lead`; pengecualiannya hanya `frontend:ticket` (Langkah 43), yang mencatat tiket teknis kecil untuk dikerjakan nanti. Hanya `lead`, `profile`, `review`, dan `ticket` yang muncul di menu `/`. Tujuh skill lainnya `user-invocable: false` dan dipanggil model lewat tool Skill (`README.md` § Eleven Skills).
 
 ## Peta Komponen
 
@@ -16,6 +16,7 @@
 | `frontend:architect` | skill | Menjalankan brief satu per satu, verifikasi penutup, dan satu review independen | `skills/architect/SKILL.md` |
 | `frontend:report` | skill | Menulis `REPORT.md`, penanda taskdir tuntas | `skills/report/SKILL.md` |
 | `frontend:review` | skill (menu `/`) | Review ad-hoc di luar rantai aktif (lane `REVIEW_AUDIT`) | `skills/review/SKILL.md` |
+| `frontend:ticket` | skill (menu `/`, bebas gerbang) | Tiket teknis cepat berbukti `path:baris` di `frontenddev/tickets/`, lokal tanpa commit, dicerminkan ke nataflow (43) | `skills/ticket/SKILL.md` |
 | `code-explorer` | agent (sonnet) | Penelusur kode read-only. Mengembalikan bukti `file:baris` | `agents/code-explorer.md` |
 | `contract-reviewer` | agent (sonnet) | Penilai `CONTRACT.md` read-only | `agents/contract-reviewer.md` |
 | `doc-reviewer` | agent (sonnet) | Auditor batch brief lintas dokumen. Menulis `REVIEW-PLAN.md` | `agents/doc-reviewer.md` |
@@ -35,7 +36,8 @@
 | `sync_payload.py` | script | Sinkron nataflow satu taskdir (isi disk) atau dokumen repo (isi `HEAD`); `--push` memanggil server sendiri lewat `nataflow_client.py` dan mencetak satu baris segmen (29), tanpa `--push` argumen tool per fase; ledger dibaca lewat `verify_chain_row`, tidak menulis berkas | `skills/_common/sync_payload.py` |
 | `nataflow_sync.py` | pustaka | Config `.claude/nataflow.json`, identitas repo, isi disk atau blob `HEAD`, dan diff manifest remote. Salinan identik di keempat plugin | `skills/_common/nataflow_sync.py` |
 | Prosedur sinkron nataflow | referensi | Urutan panggilan tool MCP dua fase (fase ketiga `--workdirs` untuk task tiket yang workdir-nya tuntas) dan tabel titik panggil | `skills/lead/references/nataflow-sync.md` |
-| `check_preconditions.py` | script (×9) | Prasyarat tiap skill kecuali `lead` | `skills/<skill>/scripts/check_preconditions.py` |
+| `check_preconditions.py` | script (×10) | Prasyarat tiap skill kecuali `lead` | `skills/<skill>/scripts/check_preconditions.py` |
+| `ticket.py` | script | Siklus tiket cepat: `state`, `new` (penanda ignore `frontenddev/tickets/.gitignore`), `check`, `approve` (segel `approved_seal`/`approved_seal_norm`), `reopen`, `cancel`, `sync` (`--push`); tidak pernah meng-commit. Diadaptasi dari backend | `skills/ticket/scripts/ticket.py` |
 | `validate_task.py` | script | Validator struktur akar `TASK.md` (`--amend` untuk amandemen) | `skills/task/scripts/validate_task.py` |
 | `validate_briefs.py` | script | 16 check brief: S N D L T F B R V K O E C P G M | `skills/plan/scripts/validate_briefs.py` |
 | `validate_review.py` | script | Validator `REVIEW.md`. Verdict diturunkan mekanis | `skills/architect/scripts/validate_review.py` |
@@ -138,7 +140,7 @@ Alurnya, secara ringkas:
   4. **Sections.** Ditentukan dari tabel lane × sections. Pasangan yang sah: `HOTFIX_MINOR` ⇔ sections kosong, `FAST_FORWARD`/`REFACTOR_ARCH` ⇔ tepat `architecture`, `FULL_PIPELINE` memuat `flow` atau `ui`.
   5. **Slug dan taskdir.** Buat `frontenddev/docs/<YYMMDDhhmm>-<slug>/` beserta `.explore/`, lalu salin laporan explorer ke `.explore/gate-<slug>.md`. Slug unik per repo; slug kembar diberi sufiks `-2`.
   6. **Gate dan pemiliknya.** Petakan checkpoint ke skill pemilik hop.
-  7. **Klarifikasi dan kunci akar.** Ajukan maksimal 3 pertanyaan `AskUserQuestion`, lalu panggil `frontend:task` dengan `{ taskdir, lane, sections, request, evidence, clarification, finding_source, finding_ids, ticket_source }`. Sesudah akar terkunci, catat alasan lane dan sections lewat `journey.py add --hop LEAD`.
+  7. **Klarifikasi dan kunci akar.** Ajukan maksimal 3 pertanyaan `AskUserQuestion` (tiket `frontend:ticket` berjenis `menunggu backend` wajib menanyakan kesiapan API: sudah siap, kerjakan dengan kontrak yang disepakati, atau tunda), lalu panggil `frontend:task` dengan `{ taskdir, lane, sections, request, evidence, clarification, finding_source, finding_ids, ticket_source }`. Sesudah akar terkunci, catat alasan lane dan sections lewat `journey.py add --hop LEAD`.
   8. **Kanal eskalasi dan re-entry.** Jalankan `chain.py escalate`, `reopen`, `abandon`, atau `amend` (amandemen akar). Semuanya atas konfirmasi user. Plafon habis → `AskUserQuestion`: taskdir baru atau hentikan (plafon ronde reviewer: sesudah tawaran ronde tambahan di gate pemiliknya).
 - **Subagent yang didispatch**: `code-explorer` (`subagent_type: frontend:code-explorer`) lewat `dispatcher/explorer.md` dengan `{laci}` kosong karena taskdir belum ada. Sebelum dispatch pertama, baris ignore diperiksa dengan `git check-ignore -q`, bukan dengan membaca `.gitignore`. Kalau hasilnya `confidence: low`, objective dipertajam lalu dispatch diulang sekali.
 - **Output / artefak**: taskdir kosong beserta `.explore/`, dan satu baris handoff `LEAD — <lane> · sections … · <taskdir> · akar TASK.md @ base <sha7> · next <skill (mode)> · stack <id>`. Kalau tertahan, lead menyajikan blok `### LEAD — TERTAHAN`.
@@ -526,6 +528,23 @@ flowchart TD
 - **Gerbang & commit**: commit `docs(review): audit <slug>`, hanya kalau `write`.
 - **Lanjut ke**: temuan P1/P2 diajukan lewat `frontend:lead` dengan `finding_source <path>`, yang membuka taskdir perbaikan baru.
 
+### `frontend:ticket`
+
+- **Pemicu / kapan dipakai**: user meminta tiket teknis frontend yang kecil dan sudah jelas untuk dikerjakan nanti ("buatkan tiket …", `/frontend:ticket`). Gate SessionStart melewatkannya langsung ke skill ini; mengerjakan tiketnya tetap lewat `frontend:lead`.
+- **Prasyarat**: `scripts/check_preconditions.py`, 5 check: repo git, profil sah, berkas plugin ada, `frontenddev/tickets/` dapat ditulis, dan tidak ada tiket ter-track. Tidak menuntut tree bersih, branch kerja, atau taskdir.
+- **Langkah**:
+  1. **Fase 1**: rumusan perubahan, slug, dan judul; `ticket.py state` untuk tiket kembar.
+  2. **Fase 2**: telusur ringan dipandu `surface-map.md`/`structure.md`, jatah 3 kali baca berkas kode.
+  3. **Fase 3**: penjaga ukuran — letak tidak terbukti, butuh rancangan layar/alur/layout, atau bug tanpa penyebab → `lead`; lebih dari satu perubahan → pecah; butuh keputusan bisnis → `analyst:intake`; lebih dari 5 AC.
+  4. **Fase 4**: paling banyak satu `AskUserQuestion`.
+  5. **Fase 5**: `ticket.py new`, isi seksi (`Permintaan` ditulis skrip; `Kondisi Sekarang`, `Perubahan`, `Acceptance Criteria`, `Kebutuhan API`), lalu `ticket.py check` sampai PASS.
+  6. **Fase 6 (blocking)**: kartu disajikan; Setujui → `ticket.py approve`, Revisi, atau Batal → `ticket.py cancel`.
+  7. **Fase 7**: `ticket.py sync --push`.
+- **Subagent yang didispatch**: tidak ada.
+- **Output / artefak**: `frontenddev/tickets/<YYMMDDhhmm>-<slug>/TICKET.md` dan `### TICKET — READY · <ticketdir>/TICKET.md · segel <segel> · nataflow <segmen>`.
+- **Gerbang & commit**: tidak ada commit; tiket diabaikan git lewat penanda `*`. Tiket tidak menulis lane atau sections, hanya `## Kebutuhan API` (`tidak ada` | `tersedia` | `menunggu backend`).
+- **Lanjut ke**: sesi lain, `/frontend:lead` dengan `ticket_source <ticketdir>/TICKET.md`.
+
 ## Subagent
 
 | Agent | Dipanggil oleh | Tools | Input | Output/vonis | Larangan |
@@ -546,7 +565,7 @@ Penulis dan penilai selalu berada di context terpisah. Sebabnya, penilai yang be
   - stack yang terdeteksi dan kandidat lain di monorepo;
   - catatan status profil: lengkap, `ABSENT`/`OTHER_OWNER` (GENERATE; `EXPLORE_FACT` tetap berangkat tanpa profil), lokasi lama (MIGRATE), JSON rusak, `stack` tidak sah, field `plugin` asing, atau berkas hilang (REFRESH);
   - aturan `RULES`: `frontend:lead` jalan lebih dulu untuk tiap permintaan kerja, termasuk susulan kecil.
-- Gate boleh dilewati hanya untuk lima hal (`hooks/gate_text.py`): jawaban yang memasok informasi ke rute yang sudah diputuskan, pertanyaan pengetahuan umum, operasi VCS atas kerja yang sudah selesai, slash command atau skill yang diketik user dan bukan milik plugin `frontend` beserta susulannya (`/analyst:*`, `/product:*`, `/quickdev:*`, `/nataflow:*`, skill user seperti `/planning`, `/discus-mode`, `/ui-improvement`), dan opt-out sesi dari user ("abaikan hook", "jangan lewat plugin") yang berlaku sampai user meminta kembali ke gate.
+- Gate boleh dilewati hanya untuk enam hal (`hooks/gate_text.py`): permintaan tiket teknis cepat (`frontend:ticket`), jawaban yang memasok informasi ke rute yang sudah diputuskan, pertanyaan pengetahuan umum, operasi VCS atas kerja yang sudah selesai, slash command atau skill yang diketik user dan bukan milik plugin `frontend` beserta susulannya (`/analyst:*`, `/product:*`, `/quickdev:*`, `/nataflow:*`, skill user seperti `/planning`, `/discus-mode`, `/ui-improvement`), dan opt-out sesi dari user ("abaikan hook", "jangan lewat plugin") yang berlaku sampai user meminta kembali ke gate.
 - Hook hanya menyala kalau profil frontend ada, atau manifest (root, workspace, `apps/*`, `packages/*`, `services/*`, anak langsung root, maksimal 200 kandidat) memuat penanda stack yang didukung. CRA dan React/Svelte tanpa Vite membuat hook diam.
 - **Opt-out** lewat berkas `.claude/workflow` yang berisi daftar plugin yang boleh menggerbangi repo, dipisah spasi, koma, atau baris. Kalau nama plugin ini tidak ada di dalamnya (termasuk berkas kosong), hook diam (`detect.py` `opted_out`).
 - **Root multi-repo** (21 F1): bila cwd bukan repo git dan punya ≥ 2 anak langsung ber-`.git` (mis. `wms/api`, `wms/frontend`), hook tidak menggerbangi. Bloknya hanya menyebut repo frontend di antara anak itu (dari profil atau manifest) beserta `/fullstack:explore`, karena skrip prasyarat skill frontend butuh repo git. Sejak 23 L5 penunjuk itu mencakup semua pemahaman kode repo anak dari root (peta, alur di dalam satu repo, jahitan lintas repo) dan menyebut bahwa subagent `Explore`/`general-purpose` bawaan tidak dipakai. Root tanpa anak frontend diam. Root multi-proyek (`company/<proyek>/<repo>`) di luar jangkauan deteksi dan tetap diam.
@@ -593,6 +612,8 @@ frontenddev/
                      verification-baseline.json, closing-verification.md/.json,
                      gate-<NN>.md, verification-logs/
                      (baris .gitignore akar frontenddev/docs/**/.explore/ kini lapis cadangan)
+  tickets/                        diabaikan git (.gitignore * tulisan ticket.py new, 43)
+    <YYMMDDhhmm>-<slug>/TICKET.md  tiket cepat frontend:ticket: DRAFT → READY (bersegel) | CANCELLED
   reviews/<YYMMDDhhmm>-<slug>.md  temuan review ad-hoc → calon finding_source (ter-commit)
 ```
 
@@ -606,7 +627,7 @@ TASK.md SC-n ──► CONTRACT.md AC (kolom Sumber)        validate_doc.py  —
              ──► REVIEW.md ## Cakupan Success Criteria validate_review  — satu "belum terbukti" ⇒ BLOCKED
              ──► REPORT.md ## Catatan                  validate_report  — tiap SC manual tercatat
 FLOW.md DD-n / UI.md ST-n ──► CONTRACT.md AC-n
-TICKET.md AC-n (analyst) ──► TAC-n di SC-n atau ## Out of Scope TASK.md
+TICKET.md AC-n (analyst, frontend:ticket) ──► TAC-n di SC-n atau ## Out of Scope TASK.md
 ```
 
 **Siklus status dokumen gate (FLOW/UI/CONTRACT) dan baris ledger:**
@@ -696,7 +717,7 @@ Plafon (reopen 3 per hop dan 6 per taskdir, eskalasi 2, revisi 2), epoch ronde r
 
 ## Handoff Lintas Plugin
 
-- **Cermin nataflow (opsional).** Satu taskdir = satu workdir `frontenddev:<repo>:<path taskdir>`. Taskdir bertiket menempel ke task tiket analyst (metadata `ticket_key` = direktori `ticket_source`), sehingga taskdir frontend dan backend dari satu tiket bernaung di satu task. Isi dokumen taskdir dibaca dari disk (metadata `commit` kosong, `head` = `HEAD` saat sinkron): `TASK.md` berakar terkunci; `FLOW.md`/`UI.md`/`CONTRACT.md` bila baris ledger-nya `[x]` dan tidak DRIFT; brief dan `REVIEW-PLAN.md` sesudah hop BRIEF disetujui (atau brief `DONE`/`BLOCKED`); `report-NN.md`, `REVIEW.md`, dan `REPORT.md`. Hop yang dibuka ulang tercermin dengan status terbarunya; hop DRIFT tidak didorong ulang. Berkas yang hilang dari disk tidak didorong dan dibiarkan dengan isi terakhirnya di server (24 G5). Tanpa config, dokumen taskdir hanya ada di disk ini (24 K2). Status workdir dari `taskdir_state.py` (`TUNTAS` → `done`, `DITUTUP` → `abandoned`, `TERHENTI`/`TEMUAN` → `blocked`). Task naik ke `in_progress` sejak workdir terbit (`chain.py root`, 28 T1); task milik taskdir menjadi `done`/`cancelled` mengikuti workdir, task tiket baru `done` bila seluruh workdir di bawahnya sudah `done`/`abandoned` — sesudah workdir `done`/`abandoned`, `sync_payload.py --push` membaca `list_workdir task_id` sendiri (28 T2, 29). Status task tidak pernah diturunkan. `frontenddev/reviews/` dan profil (ter-commit, isi `HEAD`) didorong ke workspace; yang dihapus dari git ditandai `removed: true`. Config `.claude/nataflow.json` (`url` wajib) dibaca bersama plugin sinkron lain; MCP key di `.claude/nataflow.local.json`, wajib diabaikan git. Sinkron berjalan langsung di titik dokumen disetujui atau tuntas (26): `task` sesudah `chain.py root`, tiap gate sesudah `chain.py approve` (FLOW, UI, CONTRACT, BRIEF), `architect` sesudah `REVIEW.md` lolos validator, dan `report` sesudah `REPORT.md` terbit; tabel lengkapnya di `skills/lead/references/nataflow-sync.md`.
+- **Cermin nataflow (opsional).** Satu taskdir = satu workdir `frontenddev:<repo>:<path taskdir>`. Taskdir bertiket menempel ke task tiketnya (metadata `ticket_key` = direktori `ticket_source`; `source` `analyst` untuk tiket analyst, `frontenddev` untuk tiket `frontend:ticket` yang dicerminkan `ticket.py sync`), sehingga taskdir frontend dan backend dari satu tiket analyst bernaung di satu task. Isi dokumen taskdir dibaca dari disk (metadata `commit` kosong, `head` = `HEAD` saat sinkron): `TASK.md` berakar terkunci; `FLOW.md`/`UI.md`/`CONTRACT.md` bila baris ledger-nya `[x]` dan tidak DRIFT; brief dan `REVIEW-PLAN.md` sesudah hop BRIEF disetujui (atau brief `DONE`/`BLOCKED`); `report-NN.md`, `REVIEW.md`, dan `REPORT.md`. Hop yang dibuka ulang tercermin dengan status terbarunya; hop DRIFT tidak didorong ulang. Berkas yang hilang dari disk tidak didorong dan dibiarkan dengan isi terakhirnya di server (24 G5). Tanpa config, dokumen taskdir hanya ada di disk ini (24 K2). Status workdir dari `taskdir_state.py` (`TUNTAS` → `done`, `DITUTUP` → `abandoned`, `TERHENTI`/`TEMUAN` → `blocked`). Task naik ke `in_progress` sejak workdir terbit (`chain.py root`, 28 T1); task milik taskdir menjadi `done`/`cancelled` mengikuti workdir, task tiket baru `done` bila seluruh workdir di bawahnya sudah `done`/`abandoned` — sesudah workdir `done`/`abandoned`, `sync_payload.py --push` membaca `list_workdir task_id` sendiri (28 T2, 29). Status task tidak pernah diturunkan. `frontenddev/reviews/` dan profil (ter-commit, isi `HEAD`) didorong ke workspace; yang dihapus dari git ditandai `removed: true`. Config `.claude/nataflow.json` (`url` wajib) dibaca bersama plugin sinkron lain; MCP key di `.claude/nataflow.local.json`, wajib diabaikan git. Sinkron berjalan langsung di titik dokumen disetujui atau tuntas (26): `task` sesudah `chain.py root`, tiap gate sesudah `chain.py approve` (FLOW, UI, CONTRACT, BRIEF), `architect` sesudah `REVIEW.md` lolos validator, dan `report` sesudah `REPORT.md` terbit; tabel lengkapnya di `skills/lead/references/nataflow-sync.md`.
 
 - **Dari `analyst` (tiket).**
   - Tiket READY diserahkan ke `/frontend:lead` lewat parameter `ticket_source` = `analyst/tickets/<YYMMDDhhmm>-<slug>/TICKET.md`. Parameter ini tidak boleh disimpulkan dari isi prompt. Kalau user menempel sesuatu yang mirip kartu tiket tanpa path, lead menanyakan path-nya.
@@ -704,6 +725,7 @@ Plafon (reopen 3 per hop dan 6 per taskdir, eskalasi 2, revisi 2), epoch ronde r
   - Prasyarat `task` check 8 (`ticket_source_verdict` di `precondition_lib.py`) menuntut tiket `status: READY` dan `elicitation: CLOSED`, serta terkunci. Tiket bersegel dicek lewat `approved_seal` yang cocok dengan isi. Tiket lama dicek dari commit terakhir bersubjek `docs(ticket): kunci TICKET <slug> READY` atau `docs(ticket): ref TICKET <slug>`. Suntingan sesudah kunci = DRIFT, dan tiket dikembalikan ke `analyst:spec`.
   - `AC-{n}`/`BR-{n}` kartu dirujuk sebagai `TAC-{n}`/`TBR-{n}` supaya tidak bertabrakan dengan `AC-{n}` CONTRACT. Tiap `TAC-{n}` wajib dipikul `SC-{n}` atau dicatat di `## Out of Scope` (misalnya "porsi backend"). `validate_task.py` check 7 menagihnya. `code-reviewer` tidak menerima test yang hanya menyebut `TAC-3` sebagai bukti `AC-3`.
   - Tiket `type: TECH` (kartu teknis lead engineer) berangkat dari lane `REFACTOR_ARCH`, atau `FAST_FORWARD` bila kartu menuntut endpoint, DTO, atau query key baru. `D-{n}`/`C-{n}` dirujuk `TD-{n}`/`TC-{n}` dan dihitung disepakati; tiap `TC-{n}` dijaga SC atau dinyatakan di `## Out of Scope`.
+- **Dari `frontend:ticket`** (Langkah 43). Path `frontenddev/tickets/<YYMMDDhhmm>-<slug>/TICKET.md` lewat `ticket_source` yang sama: `prompt` = seluruh kartu, hanya `AC-{n}` (→ `TAC-{n}`), syarat `status: READY` dengan `approved_seal` cocok tanpa `elicitation` dan tanpa subjek commit. Gagal → kembali ke `frontend:ticket` (`ticket.py reopen`). Tiket `backend:ticket` tidak diterima.
 - **Dengan `backend`.**
   - `hooks/detect.py` dan `verify_scope.py` identik dengan milik backend.
   - Di repo fullstack, kedua hook menyala dan masing-masing menyuntik bloknya sendiri.

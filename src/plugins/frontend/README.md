@@ -11,7 +11,7 @@ spesifik-repo hidup di `.claude/profile/frontenddev/`, disiapkan sekali lewat sk
 spesifik-stack hidup di satu adapter `skills/profile/stacks/<stack-id>.md` yang dipilih dari field
 `stack` `index.json` profil itu.
 
-## Ten Skills
+## Eleven Skills
 
 | Skill | Peran | Menulis | Dikunci oleh |
 |---|---|---|---|
@@ -25,13 +25,14 @@ spesifik-stack hidup di satu adapter `skills/profile/stacks/<stack-id>.md` yang 
 | `frontend:architect` | eksekusi sekuensial, verifikasi penutup, review tunggal | status brief, `REVIEW.md` (ditulis `code-reviewer`) | commit kode unit; `validate_review.py` |
 | `frontend:report` | laporan penutup | `REPORT.md` | `validate_report.py` — penanda tuntas |
 | `frontend:review` | review ad-hoc di luar rantai aktif | chat, atau `frontenddev/reviews/<berkas>.md` | commit bila `--write` |
+| `frontend:ticket` | tiket teknis cepat berbukti `path:baris` untuk dikerjakan nanti, di luar gate | `frontenddev/tickets/<YYMMDDhhmm>-<slug>/TICKET.md`, lokal tanpa commit | `ticket.py approve` |
 
-Hanya `lead`, `profile`, dan `review` yang muncul di menu `/`. Tujuh lainnya ber-`user-invocable: false`:
+Hanya `lead`, `profile`, `review`, dan `ticket` yang muncul di menu `/`. Tujuh lainnya ber-`user-invocable: false`:
 model tetap memanggilnya lewat tool Skill, tetapi mengetik `/frontend:plan` tidak menjalankan apa pun.
 Untuk memulai, melanjutkan, atau memulihkan rantai, termasuk yang terputus di tengah eksekusi, panggil
 `/frontend:lead`, yang merutekan ke gate pemiliknya.
 
-Kesepuluhnya jalan **di main loop**. Penelusuran, penilaian dokumen, penulisan kode, dan penilaian diff
+Kesebelasnya jalan **di main loop**. Penelusuran, penilaian dokumen, penulisan kode, dan penilaian diff
 duduk di `agents/*.md` — tiap subagent mandiri, didispatch langsung lewat template prompt di
 `skills/<skill>/dispatcher/`, tanpa skill pembungkus.
 
@@ -290,6 +291,8 @@ membacanya, ia tidak disinkron ke nataflow, dan bila bertentangan dengan disk, d
       REVIEW.md          review penutup    → code-reviewer
       REPORT.md          laporan hasil     → report — penanda tuntas
       JOURNEY.md         keputusan antar sesi → journey.py — bukan sumber status, tidak disinkron
+  tickets/               diabaikan git (`.gitignore` `*` tulisan `ticket.py new`)
+    2612231000-label-status/TICKET.md   tiket cepat → ticket (DRAFT → READY | CANCELLED)
   reviews/
     2609261000-cart-audit.md   temuan review ad-hoc → finding_source taskdir perbaikan
 ```
@@ -339,8 +342,9 @@ tidak tersentuh. Kegagalannya tidak menahan gate maupun eksekusi.
   kosong → workspace milik key, satu entri → otomatis, lebih dari satu → user memilih saat task baru atau
   dokumen repo disinkron), `pic_id`, dan `repo` (default: remote `origin` ternormalisasi). Berkas absen → dilewati, dan check 10 prasyarat `task` memberi `WARN` karena dokumen taskdir lalu
   hanya ada di disk; ada tetapi rusak (termasuk `mcp_server` lama) → `GAGAL`. MCP key di `.claude/nataflow.local.json` (`{"mcp_key": "…"}`, tidak pernah di-commit; di repo git wajib diabaikan git, bila tidak sinkron menolak berjalan). Skrip memanggil server sendiri lewat `url`; server tidak perlu didaftarkan di Claude Code. `sync_payload.py --push` menjalankan seluruh langkah dan mencetak satu baris segmen.
-- **Jangkar**: satu taskdir = satu workdir `frontenddev:<repo>:<path taskdir>`, tertaut ke task tiket analyst
-  bila `TASK.md` membawa `ticket_source` (taskdir backend dari tiket yang sama bernaung di task itu juga), atau
+- **Jangkar**: satu taskdir = satu workdir `frontenddev:<repo>:<path taskdir>`, tertaut ke task tiket
+  bila `TASK.md` membawa `ticket_source` — tiket analyst (taskdir backend dari tiket yang sama bernaung di task itu
+  juga) atau tiket `frontend:ticket` — atau
   ke task baru dari `TASK.md`.
 - **Yang didorong** (isi disk, dipilih `skills/_common/sync_payload.py`; metadata `commit` kosong dan `head` =
   `HEAD` saat sinkron): `TASK.md` berakar terkunci; `FLOW.md`/`UI.md`/
@@ -444,6 +448,10 @@ ada di `hooks/gate_text.py`.
   `/planning`, `/discus-mode`, `/ui-improvement` — beserta susulannya dikecualikan dari gate.
 - **Opt-out sesi**: "abaikan hook", "jangan lewat plugin", atau yang semakna membuat gate dilewati untuk
   sisa sesi sampai user meminta kembali.
+- **Tiket cepat**: "buatkan tiket …" langsung ke `frontend:ticket` tanpa lewat gate; kartunya hidup di
+  `frontenddev/tickets/` tanpa commit, dicerminkan ke nataflow, dan dikerjakan lewat `/frontend:lead` dengan
+  `ticket_source` yang sama dengan tiket analyst. Jenis `menunggu backend` membuat lead menanyakan kesiapan API
+  sebelum akar dikunci.
 - **Tiket analyst**: tiket `READY` diserahkan ke `/frontend:lead` lewat parameter `ticket_source`
   (path `analyst/tickets/<YYMMDDhhmm>-<slug>/TICKET.md`). `AC-{n}`/`BR-{n}` kartu dirujuk `TAC-{n}`/`TBR-{n}`
   agar tidak bertabrakan dengan `AC-{n}` CONTRACT; tiap `TAC-{n}` dipikul `SC-{n}` atau tercatat di
