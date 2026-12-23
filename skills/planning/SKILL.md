@@ -30,6 +30,16 @@ Tujuan tahap ini adalah memastikan solusi yang akan dikerjakan benar-benar sesua
 
 Lakukan pemeriksaan terhadap codebase sebelum menentukan pendekatan.
 
+**Baca profil repo lebih dulu, bila ada.** Periksa `.claude/profile/backenddev/` dan `.claude/profile/frontenddev/` di root repo yang akan diubah:
+
+- Selalu baca `index.json`, `invariants.md`, dan `commands.md`.
+- Baca berkas lain hanya yang relevan dengan task. Backend: `code-conventions.md`, `anti-patterns.md`, `module-structure.md`, `domain-map.md`, `surface-map.md`. Frontend: `structure.md`, `layer-adoption.md`, `surface-map.md`, `drift.md`, dan `visual.md` untuk perubahan tampilan.
+- `invariants.md` adalah batasan rencana. Jika task menuntut pelanggaran salah satunya, tulis di bagian G, jangan dilanggar diam-diam.
+- Profil adalah peta, bukan bukti. Jika berbeda dengan kode, kode yang berlaku; sebut perbedaannya di bagian B.
+- Jika profil tidak ada, lanjutkan tanpa profil. Jangan membuat atau memperbaruinya.
+
+Lalu telusuri kodenya:
+
 - Pelajari struktur direktori dan arsitektur aplikasi.
 - Identifikasi modul, service, class, function, dan komponen yang relevan.
 - Periksa implementasi existing yang berkaitan dengan task.
@@ -73,6 +83,7 @@ Hindari rencana yang terlalu abstrak seperti "update service" atau "perbaiki API
 
 Tentukan bagaimana implementasi nantinya akan divalidasi.
 
+- Ambil perintah build, test, dan check dari `commands.md` profil bila ada; jika tidak, dari manifest repo. Tulis perintah persisnya, karena §8 menjalankannya.
 - Identifikasi unit test dan integration test yang diperlukan.
 - Tentukan skenario normal, error, boundary, dan edge cases.
 - Periksa test existing yang mungkin terdampak.
@@ -90,7 +101,7 @@ Sampaikan hasil analisis menggunakan struktur berikut:
 Ringkasan pemahaman terhadap tujuan dan kebutuhan task. Jika task berasal dari nataflow, sebut nomor dan status task saat ini.
 
 ### B. Existing System Findings
-Temuan penting dari codebase dan implementasi existing.
+Temuan penting dari codebase dan implementasi existing. Awali dengan satu baris profil yang dipakai, atau "profil repo tidak ada".
 
 ### C. Proposed Solution
 Solusi yang direkomendasikan beserta alasan pemilihan pendekatannya.
