@@ -33,7 +33,7 @@ Penyisiran dan audit kualitas arsitektur dieksekusi sekuensial melalui 6 fase te
 1. Jalankan skrip `check_preconditions.py` dengan parameter `target_scope` dan `dimensions`. Hentikan eksekusi segera jika skrip menghasilkan `FAIL`.
 2. Baca `.claude/profile/backenddev/index.json` dan `.claude/profile/backenddev/{module-structure,anti-patterns,invariants}.md`. Catat `stack`, `source_root`, batasan modul pada `module-structure.md`, aturan `invariants.md` (pelanggarannya `P1`, `references/findings-contract.md` bagian 1), dan tiap baris `anti-patterns.md` sebagai pola terlarang khas repo ini.
 3. Baca `../profile/stacks/<stack>.md` dari field `stack` di `index.json`. Seksi `## Audit checklist` di sana adalah sumber tunggal butir pemeriksaan. Dilarang memakai butir stack lain atau mengarangnya sendiri. Hentikan audit jika berkas adapter tidak ditemukan, lalu rutekan ke `backend:profile`.
-4. Jalankan `Glob` seluruh berkas sumber stack ini di bawah path direktori target, memakai ekstensi dan konvensi penamaan dari `## Layer taxonomy` adapter. Hentikan sweep jika `target_scope` menunjuk diff branch atau PR; arahkan penilaian diff ke subagent `code-reviewer` lewat `backend:architect` Fase 4.
+4. Daftar (`Glob`; bila tidak ada di sesi: `git ls-files`) seluruh berkas sumber stack ini di bawah path direktori target, memakai ekstensi dan konvensi penamaan dari `## Layer taxonomy` adapter. Hentikan sweep jika `target_scope` menunjuk diff branch atau PR; arahkan penilaian diff ke subagent `code-reviewer` lewat `backend:architect` Fase 4.
 5. Identifikasi berkas konfigurasi runtime yang relevan dengan modul target menurut `## Detection` adapter. Dilarang mempersempit daftar berkas secara spekulatif di luar cakupan yang ditentukan.
 6. Baca indeks `backenddev/issues/README.md`. Cari baris yang kolom `Target`-nya beririsan prefix path dengan cakupan saat ini. Buka laporan terkait dan catat temuan berstatus `DEFERRED` atau `FIXED`. Dilarang melaporkan ganda temuan lama yang masih aktif. Laporkan temuan `FIXED` yang kambuh sebagai temuan baru sambil merujuk ID lamanya.
 
@@ -72,7 +72,7 @@ Jalankan evaluasi ketat untuk setiap kandidat temuan sebelum dicatat ke laporan:
 
 Tulis dokumen laporan hasil audit mengacu pada struktur template `templates/issues-template.md`:
 
-1. Cari indeks file tertinggi hari ini menggunakan `Glob backenddev/issues/{yyyy-mm-dd}-*-issues.md`.
+1. Cari indeks file tertinggi hari ini lewat `ls backenddev/issues/`, pola `{yyyy-mm-dd}-*-issues.md`.
 2. Tulis berkas laporan ke `backenddev/issues/{yyyy-mm-dd}-{NNN}-issues.md` (`NNN` urut 3-digit).
 3. Tulis berkas laporan dengan status bersih jika tidak ditemukan temuan. Berkas laporan tetap wajib diterbitkan.
 4. Tambahkan satu baris di `backenddev/issues/README.md` persis skema `references/findings-contract.md` bagian 4 (kolom `File` = path relatif root berkas laporan, `Target` = path konkret modul/package tanpa label).
@@ -99,7 +99,7 @@ Sajikan laporan deterministik kepada main loop:
 - **RATIONALIZATION PREVENTION**:
   - Dilarang langsung memperbaiki bug kecil yang ditemukan saat audit.
   - Dilarang melewatkan penyusunan peta alur (Fase 1) dengan alasan direktori kecil.
-  - Dilarang menebak nomor urut indeks `{NNN}` tanpa melakukan Glob di direktori issues.
+  - Dilarang menebak nomor urut indeks `{NNN}` tanpa melihat isi direktori issues.
   - Dilarang menulis nama target di README.md dengan label abstrak non-path.
   - Dilarang menghapus riwayat temuan lama dari berkas indeks.
 

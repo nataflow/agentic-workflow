@@ -4,7 +4,7 @@ Bagian A dipakai Fase 1, bagian B Fase 4. Jalankan utuh.
 
 ## Bagian A — Pemetaan kode aktual (as-is)
 
-Delegasikan pemetaan lebih dulu; sapuan main loop hanya sisa kuota ringan: maks 3 panggilan `Glob`+`Grep`, potongan baca ≤40 baris, nol berkas dibaca penuh.
+Delegasikan pemetaan lebih dulu; sapuan main loop hanya sisa kuota ringan: maks 3 pencarian, potongan baca ≤40 baris, nol berkas dibaca penuh. `Glob`/`Grep` di berkas ini berarti `git ls-files`/`git grep -n` lewat `Bash` bila kedua tool itu tidak ada di sesi; satu perintah = satu pencarian.
 
 **Pembacaan skema database — berjenjang, bukan nol mutlak.** Default tetap nol query. Fase 3 dan dimensi 1, 8, 9, dan 16 bagian B menuntut tipe kolom, nullability, constraint, dan daftar index; ketiganya wajib diambil dari **kode** lebih dulu — berkas migrasi, definisi entity/model, dan skema yang dicek toolchain. Larangan mutlak membuat sisanya hanya punya dua jalan keluar, dan keduanya lebih buruk daripada satu pembacaan read-only: tipe `integer NOT NULL` dan daftar index dikarang, atau kontrak dikunci di atas permukaan yang belum tertutup.
 

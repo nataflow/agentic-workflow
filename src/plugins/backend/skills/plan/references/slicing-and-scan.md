@@ -4,7 +4,7 @@
 
 ## 2. 12-Point Work-Unit Scan (Fase 2)
 
-Jalankan checklist ini secara penuh untuk **setiap unit kerja** sebelum menyusun brief. Kuota sapuan main loop per unit kerja: maksimal 3 panggilan gabungan `Glob`+`Grep`, baca berkas hanya potongan tertarget ≤40 baris, nol berkas dibaca penuh, nol query database, nol `Bash` penelusuran. Lewat dari kuota → fan-out ke bagian 2A.
+Jalankan checklist ini secara penuh untuk **setiap unit kerja** sebelum menyusun brief. Kuota sapuan main loop per unit kerja: maksimal 3 pencarian, baca berkas hanya potongan tertarget ≤40 baris, nol berkas dibaca penuh, nol query database. `Glob`/`Grep` di berkas ini berarti `git ls-files`/`git grep -n` lewat `Bash` bila kedua tool itu tidak ada di sesi; satu perintah = satu pencarian, tanpa rangkaian. Lewat dari kuota → fan-out ke bagian 2A.
 
 > **Kuota ini mengikat Fase 2 saja — pemetaan.** Ia menjawab "berkas mana yang tersentuh", dan 40 baris cukup untuk itu. Ia **tidak** berlaku atas Fase 3, yang menjawab pertanyaan berbeda: "snippet apa yang ditulis dan di titik sisip mana". `../templates/brief-template.md` bagian 2 butir 5 menuntut tiap langkah berupa **snippet lengkap dan valid** bertitik sisip konkret; menulisnya tanpa melihat konteks di sekitar anchor adalah mengarang, dan mengarang snippet persis yang dicegah Check B.
 >
@@ -46,7 +46,7 @@ Berangkatkan unit bertanda **dalam satu giliran paralel** lewat template `../dis
 
 Tujuh dimensi berikut adalah selisih antara 12 butir di atas dan 16 dimensi `## Impact map` PRD. Di jalur `PRD` ketujuhnya sudah divonis hulu dan **dilewati di sini**; di jalur `LANGSUNG` dan `RCA` tidak ada yang pernah memvonisnya, jadi sapuan ini wajib.
 
-Dijalankan **sekali per batch** — bukan per unit kerja — sesudah daftar unit terkunci, di bawah kuota tambahan maksimal 2 panggilan gabungan `Glob`+`Grep`. Tiap dimensi divonis `terdampak` atau `tidak relevan`, dan **kedua vonis wajib membawa simbol konkret** (`file:line`, nama cache, nama enum, nama properti) — prosa penafian tanpa simbol ditolak, sama seperti lima dimensi rawan bocor di PRD.
+Dijalankan **sekali per batch** — bukan per unit kerja — sesudah daftar unit terkunci, di bawah kuota tambahan maksimal 2 pencarian. Tiap dimensi divonis `terdampak` atau `tidak relevan`, dan **kedua vonis wajib membawa simbol konkret** (`file:line`, nama cache, nama enum, nama properti) — prosa penafian tanpa simbol ditolak, sama seperti lima dimensi rawan bocor di PRD.
 
 1. **Cache yang di-invalidate**: entri cache yang memuat data target dan titik invalidasinya.
 2. **Integrasi eksternal**: pemanggilan keluar (HTTP client, SDK, webhook) yang mengangkut field target.

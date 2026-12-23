@@ -134,7 +134,7 @@ Alurnya, secara ringkas:
   - `python3` tersedia.
   - Lead tidak punya `check_preconditions.py`. Keadaan taskdir dibaca dari `taskdir_state.py`.
 - **Langkah**:
-  1. **Sapuan lokasi fitur.** Permintaan yang hanya melanjutkan satu taskdir (sesudah serah terima) melewati fase ini dan Phase 3–7 (yang sejak 36 hidup di `lead/references/permintaan-baru.md` dan hanya dibaca untuk permintaan baru): `taskdir_state.py --taskdir` dan `journey.py show`, lalu rute Phase 2. Selain itu, `Glob` nama path dari kata kunci, maksimal 3 panggilan `Glob`+`Grep`, tanpa membaca isi berkas. `code-explorer` wajib didispatch kalau kerja melintasi layer, yang dicari adalah relasi, simbol tidak ditemukan, atau kuota habis.
+  1. **Sapuan lokasi fitur.** Permintaan yang hanya melanjutkan satu taskdir (sesudah serah terima) melewati fase ini dan Phase 3–7 (yang sejak 36 hidup di `lead/references/permintaan-baru.md` dan hanya dibaca untuk permintaan baru): `taskdir_state.py --taskdir` dan `journey.py show`, lalu rute Phase 2. Selain itu, cari nama path dari kata kunci, maksimal 3 pencarian (`Glob`/`Grep`, atau `git ls-files`/`git grep -n` lewat Bash bila kedua tool itu tidak ada di sesi), tanpa membaca isi berkas. `code-explorer` wajib didispatch kalau kerja melintasi layer, yang dicari adalah relasi, simbol tidak ditemukan, atau kuota habis.
   2. **Pemulihan taskdir.** `taskdir_state.py` memvonis keadaan dan rute tiap taskdir (tabel di bawah). Kalau ada taskdir terbuka, user ditanya apakah melanjutkannya atau membuka yang baru.
   3. **Lane.** Pilih satu dari `PROFILE`, `FULL_PIPELINE`, `FAST_FORWARD`, `REFACTOR_ARCH`, `HOTFIX_MINOR`, `EXPLORE_FACT`, `REVIEW_AUDIT`.
   4. **Sections.** Ditentukan dari tabel lane × sections. Pasangan yang sah: `HOTFIX_MINOR` ⇔ sections kosong, `FAST_FORWARD`/`REFACTOR_ARCH` ⇔ tepat `architecture`, `FULL_PIPELINE` memuat `flow` atau `ui`.
@@ -193,7 +193,7 @@ Sebelum memvonis per taskdir, skrip keluar `FAIL` bila repo bukan git, atau `FAI
 
 ```mermaid
 flowchart TD
-    A["Phase 1: sapuan Glob/Grep, maks 3"] -->|"lintas layer / relasi / kuota habis"| X["dispatch code-explorer"]
+    A["Phase 1: sapuan lokasi, maks 3 pencarian"] -->|"lintas layer / relasi / kuota habis"| X["dispatch code-explorer"]
     A --> B["Phase 2: taskdir_state.py"]
     X --> B
     B -->|"keadaan taskdir lama"| R["rute pemulihan: GATE, EKSEKUSI, TEMUAN, dll."]
@@ -274,7 +274,7 @@ flowchart TD
   - Akar sah dan `sections` ∋ `flow`. `FLOW.md` belum `APPROVED`.
   - Kalau ada draft `DRAFT` tertunda dari sesi lalu, skrip mengeluarkan `WARN` dan user ditanya.
 - **Langkah**:
-  1. **Orientasi navigasi.** Baca `surface-map.md` dan `## UI & navigation surface` adapter. Kuota sapuan 2 `Glob`+`Grep` dan 2 read ber-offset. Lewat dari itu, dispatch explorer.
+  1. **Orientasi navigasi.** Baca `surface-map.md` dan `## UI & navigation surface` adapter. Kuota sapuan 2 pencarian dan 2 read ber-offset. Lewat dari itu, dispatch explorer.
   2. **Intent.** Rumuskan intent dari `SC-{n}`. Ajukan maksimal 3 pertanyaan kalau alur ambigu.
   3. **Lima dimensi.** Entry Points, Forward, Back & Cancel (dirty guard), Branches, dan Data Demands `DD-{n}`.
   4. **Opsi alur.** Tawarkan 2–3 opsi: Direct/Modal, Multi-Step/Wizard, atau Seamless In-Place. User memilih lewat `AskUserQuestion`.
@@ -316,7 +316,7 @@ flowchart TD
   - Kalau ada draft tertunda, `review_round.py status --ready --gate contract` menentukan apakah draft itu boleh dicatat (`chain.py draft`).
 - **Langkah**:
   1. **Serap hulu dan profil.** Baca `TASK.md`, `FLOW.md`/`UI.md`, `layer-adoption.md`, `invariants.md`, dan `## Layer taxonomy` adapter. Saat re-entry, alasan reopen dibaca dari kejadian `reopen` di `## Riwayat Rantai`, `REVIEW.md`, `.explore/closing-verification.md`, dan `## Triase` laporan unit.
-  2. **Penelusuran kode.** Periksa HTTP client bersama, query key factory, dan adopsi View-Model/Controller. Kuota 2 `Glob`+`Grep` dan 2 read (≤50 baris). Lewat dari itu, dispatch explorer.
+  2. **Penelusuran kode.** Periksa HTTP client bersama, query key factory, dan adopsi View-Model/Controller. Kuota 2 pencarian dan 2 read (≤50 baris). Lewat dari itu, dispatch explorer.
   3. **Kontrak data dan sapuan dua arah.** Tulis endpoint dan DTO. Sapuan maju memastikan tiap field response punya jalur ke `*UI`. Sapuan mundur memastikan tiap `DD`/kebutuhan UI terakomodasi. Tetapkan juga strategi cache dan invalidasi.
   4. **Layer shape 5-tier.** DTO → Service → API layer → View-Model → Controller → Presentation, dengan penamaan dari adapter.
   5. **Opsi arsitektur.** Strict 5-Layer, Colocated Controller & View-Model, atau Shared Service/Store yang sudah ada. User memilih lewat `AskUserQuestion`.

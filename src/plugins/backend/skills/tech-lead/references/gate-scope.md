@@ -136,8 +136,10 @@ Framing untuk `business-analysis`, `system-analysis`, `task`, dan `plan` tidak d
 | --- | --- |
 | Objek kerja melintasi lebih dari satu layer | permintaan menyentuh Controller **dan** Service/Repository, atau DTO **dan** Entity |
 | Yang dicari relasi, bukan lokasi | pemanggil sebuah method, konsumen DTO response, batas transaksi, urutan kolom berkas ekspor |
-| Simbol yang user sebut tak muncul di `Glob` #1 | nama kelas atau method dari prompt tidak menghasilkan satu pun kandidat berkas |
-| Kuota sapuan main loop habis | panggilan `Glob`+`Grep` ke-4, pembacaan berkas penuh pertama, atau query database pertama |
+| Simbol yang user sebut tak muncul di pencarian #1 | nama kelas atau method dari prompt tidak menghasilkan satu pun kandidat berkas |
+| Kuota sapuan main loop habis | pencarian ke-4, pembacaan berkas penuh pertama, atau query database pertama |
+
+**Cara menghitung pencarian**: satu panggilan `Glob` atau `Grep` = satu pencarian. Sebagian versi Claude Code tidak menyediakan kedua tool itu di main loop; periksa daftar tool sesi, jangan mencobanya dulu. Penggantinya `Bash` baca-saja: `git ls-files -- '<pola>'` untuk nama berkas, `git grep -nE '<pola>' -- <path>` untuk simbol, dan `ls` untuk berkas yang diabaikan git. Satu perintah = satu pencarian; dilarang merangkai beberapa pencarian dengan `;`, `&&`, atau `||`. Subagent `code-explorer` tetap memakai `Glob`/`Grep`.
 
 **Yang tidak dihitung kuota**: pembacaan `.claude/profile/backenddev/` (Fase 0), `ls backenddev/docs/` (Fase 3), serta perintah `git status`/`git branch` pada gerbang git.
 

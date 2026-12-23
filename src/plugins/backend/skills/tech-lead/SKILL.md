@@ -51,9 +51,9 @@ Evaluasi setiap pesan user, termasuk susulan di tengah sesi:
 
 ### Fase 1 — Eksplorasi Kode Aktual Sebelum Memutuskan Rute
 
-1. **Kuota sapuan main loop**: maksimal 3 panggilan gabungan `Glob`+`Grep`, potongan tertarget ≤40 baris, 0 berkas dibaca penuh, 0 query database, 0 `Bash` penelusuran.
+1. **Kuota sapuan main loop**: maksimal 3 pencarian (`Glob`/`Grep`; bila tidak ada di sesi: `git ls-files`/`git grep -n`), potongan tertarget ≤40 baris, 0 berkas dibaca penuh, 0 query database.
 2. **Dispatch wajib**: satu pemicu mekanis `references/gate-scope.md` bagian 4E aktif → berangkatkan `code-explorer` tanpa sapuan pendahulu: render `dispatcher/explorer.md` (Protokol Dispatch), petakan balikan lewat `### Penanganan Balikan`-nya; gagal → `## Failure path` butir 4.
-3. **Fast-path**: tanpa pemicu dispatch — satu `Glob` domain di bawah `source_root`, sisa kuota untuk `Grep` simbol.
+3. **Fast-path** (tanpa pemicu): satu pencarian berkas domain di `source_root`, sisanya simbol.
 4. **Stop condition**: enumerasi tiap permukaan yang disebut `request` — endpoint, modul, aturan, status, artefak — dan berhenti setelah masing-masing **terbukti** (`file:line`) atau **tercatat belum terbukti**. Permukaan tanpa status tidak pernah mendapat `SC-{n}` pemikul.
 5. Pertanyaan faktual murni → jawab dengan format `references/explore-fact.md` bagian 3 dan selesai; dilarang membuat taskdir.
 

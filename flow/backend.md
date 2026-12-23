@@ -64,7 +64,7 @@ flowchart TD
     TL -->|"6 pengecualian: tiket cepat, klarifikasi, konsep umum, VCS, skill di luar plugin atau /backend:discuss yang diketik user, opt-out sesi"| DIRECT["Jawab langsung tanpa gerbang"]
     TL --> F0{"Fase 0: prasyarat --read-only, profil ada?"}
     F0 -->|"profil absen/rusak/lama & rute mengubah kode"| PROF["backend:profile GENERATE / REFRESH / MIGRATE"]
-    F0 -->|"ya"| F1["Fase 1: eksplorasi kode — code-explorer atau fast-path ≤3 Glob+Grep"]
+    F0 -->|"ya"| F1["Fase 1: eksplorasi kode — code-explorer atau fast-path ≤3 pencarian"]
     F1 --> F2["Fase 2: klarifikasi AskUserQuestion 1–3 pertanyaan (bila ambigu)"]
     F2 --> K1{"Keputusan 1: lane"}
     K1 -->|EXPLORE_FACT| EF["Jawaban di chat — selesai, tanpa taskdir"]
@@ -142,7 +142,7 @@ flowchart TD
 - **Prasyarat**: `scripts/check_preconditions.py --read-only` di Fase 0. Prasyarat penuh 6 check dijalankan tanpa flag di Fase 3 butir 0, atau dengan `--re-entry` di Fase 5. Keenam check: Profile Index & Invariants, Git Worktree & HEAD State, Git Clean Working Tree, Workspace Write Access, Profile Commands, dan Base Branch & Branch Convention. Check 3 lebih dulu menulis penanda `backenddev/docs/.gitignore`, atau FAIL `MIGRASI` bila berkas `backenddev/docs/` masih ter-track (`references/gate-lifecycle.md` bagian 0). Mode `--read-only` tidak menulis apa pun.
 - **Langkah**:
   1. **Fase 0**: jalankan prasyarat read-only. Bila profil absen, pertanyaan baca-kode tetap dijawab dalam mode terdegradasi, sedangkan rute yang mengubah kode diarahkan ke `PROFILE` lebih dulu. Profil di lokasi lama memicu `PROFILE` mode MIGRATE. Bila `taskdir` diberikan, journey-nya dibaca (`journey.py show`); permintaan "lanjutkan <taskdir>" sesudah serah terima menempuh jalur lanjutan `gate-lifecycle.md` bagian 6a butir 4.
-  2. **Fase 1**: eksplorasi kode. Kuota main loop maksimal 3 panggilan `Glob`+`Grep`, potongan ≤40 baris, dan tanpa membaca berkas penuh. `code-explorer` wajib didispatch lewat `dispatcher/explorer.md` bila salah satu pemicu aktif: kerja melintasi lebih dari satu layer, yang dicari relasi, simbol tak ditemukan di Glob #1, atau kuota habis. Eksplorasi berhenti sesudah tiap permukaan yang diminta terbukti atau tercatat belum terbukti. Untuk pertanyaan faktual murni, skill menjawab lalu selesai.
+  2. **Fase 1**: eksplorasi kode. Kuota main loop maksimal 3 pencarian (`Glob`/`Grep`, atau `git ls-files`/`git grep -n` lewat Bash bila kedua tool itu tidak ada di sesi), potongan ≤40 baris, dan tanpa membaca berkas penuh. `code-explorer` wajib didispatch lewat `dispatcher/explorer.md` bila salah satu pemicu aktif: kerja melintasi lebih dari satu layer, yang dicari relasi, simbol tak ditemukan di pencarian #1, atau kuota habis. Eksplorasi berhenti sesudah tiap permukaan yang diminta terbukti atau tercatat belum terbukti. Untuk pertanyaan faktual murni, skill menjawab lalu selesai.
   3. **Fase 2**: tepat satu kali `AskUserQuestion` (1–3 pertanyaan), hanya bila rute atau batas modul masih ambigu.
   4. **Keputusan 1 (lane)**: pilih dari tabel `references/decisions.md` bagian 6. Mengarang lane baru dilarang.
   5. **Keputusan 2 (risk)**: `BREAKING` (kontrak eksternal berubah), `MAJOR` (validasi bisnis, transaksi, field opsional baru), atau `MINOR` (perubahan internal terisolasi). Bila ragu, pilih yang lebih tinggi. `strict_mode` menaikkan satu tingkat.
@@ -161,7 +161,7 @@ flowchart TD
     X -->|tidak| P0["Fase 0: check_preconditions --read-only"]
     P0 --> P1{"Pemicu dispatch mekanis aktif?"}
     P1 -->|ya| EXP["code-explorer via dispatcher/explorer.md"]
-    P1 -->|tidak| FP["fast-path: 1 Glob + Grep (kuota 3)"]
+    P1 -->|tidak| FP["fast-path: berkas lalu simbol (kuota 3 pencarian)"]
     EXP --> Q{"Permintaan murni faktual?"}
     FP --> Q
     Q -->|ya| ANS["Format explore-fact bagian 3 — selesai"]
@@ -319,7 +319,7 @@ flowchart TD
   2. **Fase 2**: pemetaan 12 dimensi per unit (`references/slicing-and-scan.md`). Pada jalur `PRD`, laporan Profil S/B di laci dipanen lebih dulu: unit yang anchor-nya ada di laporan Profil S dan berkas test-nya di dimensi 11 Profil B tidak didispatch, dan celah yang tercatat didispatch delta (32 E2). Unit yang melebihi kuota didelegasikan ke fan-out `code-explorer` (≤4 serentak). Jalur non-PRD juga menjalankan sapuan 7 dimensi residual.
   3. **Fase 3**: tulis `brief-spec.json`, lalu jalankan `scaffold_brief.py --write-matrix` (atau `--append` untuk taskdir ber-brief lama) yang mengunci matriks alokasi `covers`/`fulfills`. Bentuk JSON spec dicontohkan di SKILL Fase 3 butir 1, supaya sumber skrip tidak dibaca untuk menebaknya (35 G4). Sesudah itu `scaffold_brief.py --all` menulis kerangka 10 seksi untuk tiap baris matriks yang berkasnya belum ada dalam satu panggilan, semua-atau-tidak sama sekali (35 G1; `--nn <NN>` tetap ada untuk satu brief dan `--force`): Objective, Interfaces, File scope, Out of scope, Steps, Migration, Mirrored paths, Risk & rollback, Work status, dan Analysis trace. Tiap kerangka diisi; `validate_briefs.py --brief <NN>` hanya dijalankan atas brief pertama batch untuk menangkap cacat sistemik, sisanya ditagih gerbang batch Fase 4 (35 G3). Langit-langit slicing: 5 langkah **produksi** dan 4 berkas kode per brief; langkah yang hanya menyebut berkas test tidak dihitung (32 L1), plafon 120 baris `## Steps` tetap berlaku. Aksi `## File scope`: `modify`, `create`, dan `delete` (B6, Anchor `—`, dihapus implementor lewat `git rm`); berkas 0 byte ber-Anchor `(berkas kosong)` dan kunci/`[section]` TOML dihitung deklarasi di Check N (B5).
   4. **Fase 4**: `validate_briefs.py` atas seluruh batch (predikat mekanis). Check A (source coverage) dan arah baliknya (kecukupan unit) dinilai main loop. Check E membaca slot `File Scope` bebas (brace, `·`/`;`/kurung, path relatif modul) dan mengizinkan pendamping: `Cargo.lock` bila `Cargo.toml` di batas, serta kembaran test (`tests/` crate, `src/test/` ↔ `src/main/`, `foo_test.rs`) (B5).
-  5. **Fase 5**: `--open-round` (membawa state ronde dan brief berubah; ronde lanjutan tanpa brief berubah tidak dibuka, 35 G2) → `brief-reviewer` → `--record-round`, dengan plafon 2 ronde per generasi batch dan 4 per taskdir. Balikan tiap ronde ditulis apa adanya ke `{taskdir}/.explore/review/brief.md`. Lalu `doc_seal.py lock-briefs` (`sidik_kontrak` tiap brief `READY`) dan laporan satu baris; tabel per brief tidak dicetak karena `architect` Fase 2 menyajikannya sebelum eksekusi.
+  5. **Fase 5**: `--open-round` (membawa state ronde dan brief berubah; ronde lanjutan tanpa brief berubah tidak dibuka, 35 G2) → `brief-reviewer` → `--record-round "<vonis>"`, dengan plafon 2 ronde per generasi batch dan 4 per taskdir. Balikan tiap ronde ditulis apa adanya ke `{taskdir}/.explore/review/brief.md`. Lalu `doc_seal.py lock-briefs` (`sidik_kontrak` tiap brief `READY`) dan laporan satu baris; tabel per brief tidak dicetak karena `architect` Fase 2 menyajikannya sebelum eksekusi.
 - **Subagent yang didispatch**: `code-explorer` (Fase 2) dan `brief-reviewer` (vonis `Approved`/`Issues Found`, temuan `BLOCKER [MEKANIS|SEMANTIK]` atau `ADVISORY`. Hanya `BLOCKER` yang menahan penguncian).
 - **Output / artefak**: `brief-<NN>-<unit>.md` berstatus `READY`, laci `.explore/brief-matrix.md` dan `.explore/review/brief.md`, dan `### BACKEND PLAN GENERATION REPORT — <n> BRIEF READY @ <sidik batch 12 hex> … Check 15/15 · … · review <path>`.
 - **Gerbang & commit**: batch dikunci `doc_seal.py lock-briefs` tanpa commit. Brief baru, brief yang di-`SUPERSEDED`, dan pencabutan `HALT.md` bila ada baris `repairs` (`doc_seal.py cabut-halt`) semuanya suntingan disk. Satu-satunya commit adalah penanda `OBSOLETE`/`DROPPED` di berkas `finding_source` (`backenddev/issues/`, dokumen repo): `docs(plan): tandai temuan <ID> untuk <slug>`. `src/` tidak disentuh sama sekali.
@@ -436,7 +436,7 @@ flowchart TD
 - **Pemicu / kapan dipakai**: kode perlu disapu terhadap 6 dimensi tanpa brief (lane `AUDIT_SWEEP`). Cakupan berupa diff atau PR bukan milik skill ini, melainkan milik `code-reviewer` lewat `architect`.
 - **Prasyarat**: `scripts/check_preconditions.py --target-scope [--dimensions]`, 6 check.
 - **Langkah**:
-  1. **Fase 0**: scoping. Baca profil, `## Audit checklist` adapter, dan `Glob` berkas target, lalu cek indeks `backenddev/issues/README.md` untuk temuan lama.
+  1. **Fase 0**: scoping. Baca profil, `## Audit checklist` adapter, dan daftar berkas target, lalu cek indeks `backenddev/issues/README.md` untuk temuan lama.
   2. **Fase 1**: peta cakupan: entry points, batas transaksi, titik mutasi data, dan egress side-effect.
   3. **Fase 2**: sapuan 6 dimensi (`security`, `transaction`, `data`, `persistence`, `concurrency`, `architecture`) ditambah invariant dan anti-pattern profil.
   4. **Fase 3**: gerbang bukti `CONFIRMED`/`PLAUSIBLE`/`DROPPED`. Kandidat tanpa bukti dibuang, tidak diturunkan ke P3. Severity mengikuti `references/findings-contract.md` bagian 1.
@@ -488,7 +488,7 @@ flowchart TD
 - **Langkah**:
   1. **Fase 0**: baca `index.json` dan `invariants.md` profil; berkas profil lain hanya saat topik menyentuhnya. Profil absen → diskusi tanpa pijakan profil, disebutkan ke user.
   2. **Fase 1**: diskusi kritis berbukti `path:baris`, dengan rekomendasi beralasan (prinsip disalin dari `/discus-mode`).
-  3. **Fase 2**: main loop menelusur sempit (≤ 3 `Glob`+`Grep` per giliran, potongan ≤ 40 baris); lebih luas → dispatch `discuss-explorer` dengan prompt inline.
+  3. **Fase 2**: main loop menelusur sempit (≤ 3 pencarian per giliran, potongan ≤ 40 baris); lebih luas → dispatch `discuss-explorer` dengan prompt inline.
   4. **Fase 3**: permintaan perubahan → arahan konkret, lalu penjaga ukuran (lima syarat yang sama dengan Fase 3 `backend:ticket`) dan satu kalimat tawaran keluar: lolos → tiket atau kesimpulan; tidak lolos → kesimpulan beserta rute lanjutan. Izin keluar hanya afirmasi atas tawaran, pernyataan keluar, atau slash command yang benar-benar dipanggil.
 - **Subagent yang didispatch**: `discuss-explorer` saja.
 - **Output / artefak**: tidak ada berkas. Pintu tiket memanggil `backend:ticket` dengan `request` padat (perubahan, keputusan yang disetujui user, rujukan `path:baris` sebagai petunjuk; `backend:ticket` tetap membaca ulang kodenya). Pintu kesimpulan menulis `Topik`/`Temuan`/`Opsi`/`Keputusan`/`Rekomendasi yang Belum Diputuskan`/`Pertanyaan Terbuka`/`Langkah Berikutnya` di jawaban, tanpa sinkron nataflow.

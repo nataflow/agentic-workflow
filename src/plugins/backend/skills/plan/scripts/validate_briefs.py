@@ -2106,7 +2106,7 @@ def review_state_cli(validator: "BriefValidator", args: argparse.Namespace) -> N
               f"{', '.join(changed) if changed else '(tidak ada)'}")
         print(f"    Slot dispatcher: `{{ronde}}` = {opened['round']}"
               + (f", `{{brief_berubah}}` = baris di atas." if opened["round"] > 1 else ".")
-              + " Berangkatkan dispatch sekarang, lalu tutup dengan `--record-round`.")
+              + " Berangkatkan dispatch sekarang, lalu tutup dengan `--record-round \"<Approved | Issues Found>\"`.")
         sys.exit(0)
 
     if args.record_round:

@@ -36,7 +36,7 @@ user-invocable: false
 
 ### Phase 1 — Penelusuran Kode
 
-Periksa HTTP client bersama, konvensi query key factory, dan tingkat adopsi View-Model/Controller pada fitur terdekat. **Kuota sapuan gate**: 2 `Glob`+`Grep` dan 2 read ber-offset (≤50 baris). Lintas-layer, relasi (pemanggil Controller, konsumen DTO, pemilik query key), simbol tak ketemu, atau kuota habis → hidrasi `dispatcher/explorer.md` dan dispatch `code-explorer` (`subagent_type`: `frontend:code-explorer`); pakai pointer `file:baris` laporannya sebagai bukti as-is. `confidence: low` → pertajam objective, ulangi sekali.
+Periksa HTTP client bersama, konvensi query key factory, dan tingkat adopsi View-Model/Controller pada fitur terdekat. **Kuota sapuan gate**: 2 pencarian (`Glob`/`Grep`; bila tidak ada di sesi: `git ls-files`/`git grep -n`) dan 2 read ber-offset (≤50 baris). Lintas-layer, relasi (pemanggil Controller, konsumen DTO, pemilik query key), simbol tak ketemu, atau kuota habis → hidrasi `dispatcher/explorer.md` dan dispatch `code-explorer` (`subagent_type`: `frontend:code-explorer`); pakai pointer `file:baris` laporannya sebagai bukti as-is. `confidence: low` → pertajam objective, ulangi sekali.
 
 ### Phase 2 — Kontrak Data & Sapuan Dua Arah
 

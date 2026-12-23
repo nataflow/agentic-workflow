@@ -29,7 +29,7 @@ user-invocable: false
 
 - Buka `FLOW.md` bila `sections` memuat `flow` (tercentang dan utuh, dijamin skrip) dan `TASK.md`: layar dan cabang yang dirancang memikul `SC-{n}`; `## Out of Scope` adalah plafon.
 - Baca `index.json` (`stack`), `stack.md`, dan `visual.md` profil, lalu `## UI & navigation surface` adapter: breakpoint web atau safe area/touch target/keyboard mobile, letak design token, atribut aksesibilitas.
-- Telusuri komponen bersama di lokasi `structure.md` profil (Button, Card, Modal, Input, Skeleton). **Kuota sapuan gate**: 2 `Glob`+`Grep` dan 2 read ber-offset; komponen tersebar lintas paket, relasi (konsumen komponen, pemilik token), atau kuota habis → hidrasi `dispatcher/explorer.md` dan dispatch `code-explorer` (`subagent_type`: `frontend:code-explorer`).
+- Telusuri komponen bersama di lokasi `structure.md` profil (Button, Card, Modal, Input, Skeleton). **Kuota sapuan gate**: 2 pencarian (`Glob`/`Grep`; bila tidak ada di sesi: `git ls-files`/`git grep -n`) dan 2 read ber-offset; komponen tersebar lintas paket, relasi (konsumen komponen, pemilik token), atau kuota habis → hidrasi `dispatcher/explorer.md` dan dispatch `code-explorer` (`subagent_type`: `frontend:code-explorer`).
 
 ### Phase 1 — Orientasi Design System
 

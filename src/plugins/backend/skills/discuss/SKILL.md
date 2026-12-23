@@ -56,8 +56,9 @@ ngobrol di depan papan tulis.
 
 ## Fase 2 — Telusur Kode
 
-1. **Main loop menelusur sendiri hanya untuk hal sempit**: per giliran paling banyak 3 panggilan gabungan
-   `Glob`+`Grep` dan potongan `Read` tertarget ≤ 40 baris; dilarang membaca berkas utuh. `git log`, `git diff`,
+1. **Main loop menelusur sendiri hanya untuk hal sempit**: per giliran paling banyak 3 pencarian
+   (`Glob`/`Grep`; bila tidak ada di sesi: `git ls-files`/`git grep -n`; satu perintah = satu pencarian) dan potongan
+   `Read` tertarget ≤ 40 baris; dilarang membaca berkas utuh. `git log`, `git diff`,
    `git show`, dan `git blame` boleh.
 2. **Lebih dari itu → dispatch `backend:discuss-explorer`**: rantai pemanggil lintas layer, alur dengan batas
    transaksi, pemakaian simbol di banyak modul, atau beberapa permukaan sekaligus. Prompt ditulis langsung (tanpa

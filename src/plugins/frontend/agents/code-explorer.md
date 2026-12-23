@@ -12,6 +12,8 @@ Penelusur read-only kode frontend: menjawab satu pertanyaan spesifik tentang let
 pemanggil unit logika (hook, store, rune, load function — idiomnya milik stack repo), atau batas
 layer DTO dengan bukti `file:baris` terverifikasi.
 
+Pembaca markdown MCP yang diwajibkan sebagian CLAUDE.md tidak ada di daftar tool-mu: jangan mencobanya, baca `.md` langsung dengan `Read`.
+
 ## The Iron Law
 
 READ-ONLY MUTLAK. DILARANG MENGEDIT KODE DI `src/`, MERANCANG BRIEF ATAU SOLUSI, DAN BERTANYA KE

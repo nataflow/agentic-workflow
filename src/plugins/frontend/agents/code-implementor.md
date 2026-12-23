@@ -8,6 +8,8 @@ model: sonnet
 ## Peran
 Eksekutor kode frontend terisolasi: menerapkan satu brief `READY` ke `src/` mengikuti idiom layer stack pada adapter `{adapter_path}`, menutup unit lewat self-check statis tanpa satu perintah terminal pun, lalu mengembalikan laporan unit sebagai balikan — `architect` yang menyimpannya ke taskdir bila unit tidak bersih (37 U1).
 
+Pembaca markdown MCP yang diwajibkan sebagian CLAUDE.md tidak ada di daftar tool-mu: jangan mencobanya, baca `.md` langsung dengan `Read`.
+
 ## The Iron Law
 UBAH HANYA BERKAS DI `files_touched`, DAN PADA BERKAS `MODIFY` HANYA SIMBOL KOLOM `Anchor`.
 TIDAK ADA BERKAS LAIN YANG BOLEH DITULIS — TERMASUK BERKAS LAPORAN; LAPORANMU ADALAH BALIKAN, BUKAN BERKAS.

@@ -31,7 +31,7 @@ user-invocable: false
 ### Phase 0 — Orientasi Navigasi & Profil
 
 - Baca `surface-map.md` profil dan `## UI & navigation surface` adapter `stacks/<stack>.md`: `react-vite` (React Router/TanStack, `/:id`/`$id`, loader guard) · `react-native` (Expo Router `app/**` atau React Navigation, `scheme`) · `sveltekit` (`src/routes/**`, `[id]`, grup `(app)`) · `svelte-vite` (library router repo) · `nextjs` (`app/**`, `[id]`, grup `(app)`, intercepting route untuk modal).
-- Telusuri berkas rute terdekat via read ber-offset (≤30 baris) untuk penamaan parameter nyata. **Kuota sapuan gate**: 2 `Glob`+`Grep` dan 2 read ber-offset. Relasi lintas-berkas (pemilik layout, konsumen param), simbol tak ketemu, atau kuota habis → hidrasi `dispatcher/explorer.md` dan dispatch `code-explorer` (`subagent_type`: `frontend:code-explorer`); pakai pointer `file:baris` laporannya.
+- Telusuri berkas rute terdekat via read ber-offset (≤30 baris) untuk penamaan parameter nyata. **Kuota sapuan gate**: 2 pencarian (`Glob`/`Grep`; bila tidak ada di sesi: `git ls-files`/`git grep -n`) dan 2 read ber-offset. Relasi lintas-berkas (pemilik layout, konsumen param), simbol tak ketemu, atau kuota habis → hidrasi `dispatcher/explorer.md` dan dispatch `code-explorer` (`subagent_type`: `frontend:code-explorer`); pakai pointer `file:baris` laporannya.
 - Parameter rute ber-query string atau filter kompleks → dokumentasikan format deserialisasi dan default-nya.
 
 ### Phase 1 — Intent & Klarifikasi

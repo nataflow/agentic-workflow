@@ -6,7 +6,7 @@ description: Gunakan ketika ada permintaan kerja baru atau susulan di repo front
 ## THE IRON LAW
 
 - Dilarang membuat, mengedit, atau menghapus berkas di `src/` dari gate ini — dan dari main loop mana pun sebelum lane, slug, taskdir, dan akar `TASK.md` sah.
-- Sapuan lokasi berhenti pada nama path (`Glob`) dan pelokalan simbol (`Grep`); isi komponen tidak dibuka. Penelusuran lintas-layer didelegasikan ke `code-explorer` lewat `dispatcher/explorer.md`.
+- Sapuan lokasi berhenti pada nama path dan pelokalan simbol; isi komponen tidak dibuka. Penelusuran lintas-layer didelegasikan ke `code-explorer` lewat `dispatcher/explorer.md`.
 - Keadaan taskdir dibaca dari `scripts/taskdir_state.py`, bukan dari ingatan sesi atau pembacaan frontmatter satu per satu.
 - Lane dan `sections` hanya bergeser lewat `chain.py escalate` (plafon 2 per taskdir); hop yang sudah disetujui hanya dibuka lewat `chain.py reopen` (kaskade ke seluruh hop tercentang di bawahnya; plafon 3 per hop — dihitung saat hop itu target `reopen`, kaskade tidak memakan kuota hop di bawahnya — dan 6 per taskdir untuk semua reopen) — keduanya atas konfirmasi user.
 - Tiap gate adalah persetujuan independen yang dimateraikan `chain.py approve` oleh gate pemiliknya — materainya (kejadian `approve <ROW>` di `## Riwayat Rantai` `TASK.md`: sidik konten, ronde reviewer, sidik `SC-{n}`, dan jawaban user) sah hanya bila lebih baru daripada reopen terakhir hop itu; lead tidak pernah mencentang ledger maupun menyunting Riwayat.
@@ -33,10 +33,10 @@ description: Gunakan ketika ada permintaan kerja baru atau susulan di repo front
 ### Phase 1 — Sapuan Lokasi Fitur
 
 - **Lanjutan serah terima** — `prompt` hanya meminta melanjutkan satu taskdir yang disebut (mis. sesudah `/clear` di titik serah terima): lewati fase ini dan Phase 3–7; jalankan Phase 2 dengan `--taskdir <taskdir>` ditambah `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_common/journey.py show --taskdir <taskdir>`, lalu rutekan menurut tabelnya (`references/lane-routing-matrix.md` bagian 4a butir 4).
-- Glob nama path dari kata kunci prompt (maks 2 pola; feature root dari `structure.md` profil): `src/features/*<kw>*/**`, `src/lib/features/*<kw>*/**`, `apps/*/src/features/*<kw>*/**`.
+- Cari nama path dari kata kunci prompt (maks 2 pola; feature root dari `structure.md` profil): `src/features/*<kw>*/**`, `src/lib/features/*<kw>*/**`, `apps/*/src/features/*<kw>*/**`.
 - Tepat satu cocok → slug dari nama folder aktual. Lebih dari satu (monorepo) → pakai `target_app`, atau tanyakan lewat `AskUserQuestion`. Nol → fitur baru, slug kebab-case baru.
-- **Kuota sapuan main loop** per pemicu: maksimal 3 panggilan `Glob`+`Grep`, nol berkas dibaca isinya, nol `Bash` penelusuran (tidak dihitung: berkas `.claude/profile/frontenddev/` dan skrip Phase 2).
-- **Pemicu dispatch wajib** — satu cukup: objek kerja melintasi lebih dari satu layer; yang dicari relasi (pemanggil Controller, konsumen DTO, pemilik query key); simbol dari prompt tak muncul di Glob #1; kuota habis. Hidrasi `dispatcher/explorer.md` (`{laci}` kosong — taskdir belum ada) dan dispatch `code-explorer` (`subagent_type`: `frontend:code-explorer`). `confidence: low` → pertajam objective, ulangi sekali.
+- **Kuota sapuan main loop** per pemicu: maksimal 3 pencarian (`Glob`/`Grep`; bila tidak ada di sesi: `git ls-files`/`git grep -n` lewat `Bash`; satu perintah = satu pencarian, tanpa rangkaian), nol berkas dibaca isinya (tidak dihitung: berkas `.claude/profile/frontenddev/` dan skrip Phase 2).
+- **Pemicu dispatch wajib** — satu cukup: objek kerja melintasi lebih dari satu layer; yang dicari relasi (pemanggil Controller, konsumen DTO, pemilik query key); simbol dari prompt tak muncul di pencarian #1; kuota habis. Hidrasi `dispatcher/explorer.md` (`{laci}` kosong — taskdir belum ada) dan dispatch `code-explorer` (`subagent_type`: `frontend:code-explorer`). `confidence: low` → pertajam objective, ulangi sekali.
 
 ### Phase 2 — Pemulihan Taskdir
 

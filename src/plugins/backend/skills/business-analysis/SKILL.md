@@ -37,9 +37,9 @@ user-invocable: false
 
 ### Fase 1 — Observasi Kode Baseline
 
-1. `Glob backenddev/docs/*/BRD.md`: serap konvensi domain serupa dan pertanyaan yang sudah terjawab.
-2. Baca kode hanya untuk memetakan alur as-is; labeli tiap fakta `Observasi kode: <file:baris>`. Kuota sapuan: maks 3 panggilan `Glob`+`Grep`, potongan maks 40 baris, nol berkas penuh, nol query DB.
-3. Alur >1 modul, target luput pada `Grep` pertama, atau kuota habis: render `dispatcher/explorer.md` lewat `render_prompt.py` dengan slot `objective`, `taskdir`, dan `slug` — plus `konteks_diketahui` dan `batas_cakupan` bila tersedia — lalu dispatch `code-explorer` langsung tanpa skill pembungkus, dengan blok `Format laporan` template ikut berangkat utuh. Laporannya mendarat di `{taskdir}/.explore/{slug}.md` sekaligus kembali ke context. Kuota dispatch maks 1, naik ke 2 hanya bila alur terbukti menyentuh >1 modul; `Kedalaman` terkunci `ringkas`. Petakan balikannya lewat `### Penanganan Balikan` template itu. Balikan tidak konklusif atau dispatch gagal: `## Failure path` butir 8.
+1. `ls backenddev/docs/*/BRD.md`: serap konvensi domain serupa dan pertanyaan yang sudah terjawab.
+2. Baca kode hanya untuk memetakan alur as-is; labeli tiap fakta `Observasi kode: <file:baris>`. Kuota sapuan: maks 3 pencarian (`Glob`/`Grep`; bila tidak ada di sesi: `git ls-files`/`git grep -n`), potongan maks 40 baris, nol berkas penuh, nol query DB.
+3. Alur >1 modul, target luput pada pencarian simbol pertama, atau kuota habis: render `dispatcher/explorer.md` lewat `render_prompt.py` dengan slot `objective`, `taskdir`, dan `slug` — plus `konteks_diketahui` dan `batas_cakupan` bila tersedia — lalu dispatch `code-explorer` langsung tanpa skill pembungkus, dengan blok `Format laporan` template ikut berangkat utuh. Laporannya mendarat di `{taskdir}/.explore/{slug}.md` sekaligus kembali ke context. Kuota dispatch maks 1, naik ke 2 hanya bila alur terbukti menyentuh >1 modul; `Kedalaman` terkunci `ringkas`. Petakan balikannya lewat `### Penanganan Balikan` template itu. Balikan tidak konklusif atau dispatch gagal: `## Failure path` butir 8.
 4. Sajikan ringkasan observasi: temuan kode aktual dan komponen bisnis yang belum terakomodasi.
 5. Identifikasi entitas domain, enum status, dan service facade terkait; petakan invariant runtime dari `.claude/profile/backenddev/invariants.md`.
 
