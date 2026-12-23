@@ -125,7 +125,8 @@ skeletons), `dispatcher/` (prompts used to dispatch subagents), `scripts/`, and 
   `frontenddev/tickets/`, never committed, mirrored as `{"source":"frontenddev","ticket_key":…}`. The last section is
   `## Kebutuhan API` (`tidak ada`/`tersedia`/`menunggu backend`) instead of `## Dampak Kontrak`; `menunggu backend` makes
   `lead` Phase 7 ask whether the API is ready. Accepted as `ticket_source` through `fe_ticket_verdict`.
-- **quickdev** — lightweight for small, early-stage repos: three skills `plan → execute → review`,
+- **quickdev** — **development stopped (2026-12-23, user decision): no new features; the standalone `skills/planning` replaces it.** Still
+  shipped and tested as is. Lightweight for small, early-stage repos: three skills `plan → execute → review`,
   no taskdir, no subagents, no repo profile. `plan` absorbs code tracing and clarification (scale `kecil`/`standar`,
   fast-path skip) and writes verification commands from the manifest into the plan's Section 4 table, which the seal
   covers; `execute` always measures a fresh baseline at `Base-Commit`. One `plan/<task>.md` guarded by
