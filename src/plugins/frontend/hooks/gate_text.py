@@ -7,7 +7,9 @@ sebelum menjalankan skill frontend lain, sebelum menelusuri repo, dan sebelum me
 juga untuk susulan di tengah sesi, sekecil apa pun ("sekalian ganti X"), dan untuk menjalankan artefak
 frontend yang sudah ada (brief, `TASK.md`, `CONTRACT.md`) apa pun statusnya.
 
-Lewati hanya untuk lima hal: jawaban user yang memasok informasi ke kerja yang rutenya sudah
+Lewati hanya untuk enam hal: permintaan membuat tiket teknis untuk dikerjakan nanti ("buatkan tiket …",
+"tiketkan …", `/frontend:ticket`, atau susulan di tengah skill itu), yang langsung ke `frontend:ticket`,
+sedangkan mengerjakan tiketnya tetap lewat gate ini; jawaban user yang memasok informasi ke kerja yang rutenya sudah
 diputuskan gate di giliran sebelumnya; pertanyaan pengetahuan umum yang tidak menyentuh repo; operasi
 VCS (commit, push, PR, rebase, diff) atas kerja yang sudah selesai; slash command atau skill yang
 diketik user sendiri dan bukan milik plugin `frontend` — alur plugin lain (`/analyst:*`, `/product:*`,

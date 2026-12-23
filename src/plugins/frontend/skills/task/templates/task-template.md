@@ -16,7 +16,7 @@ sections: [<flow, ui, architecture — sesuai handoff lead; [] untuk HOTFIX_MINO
 created: <YYYY-MM-DD>
 finding_source: <path REVIEW.md asal>
 findings: [<P1-1>, <P2-3>]
-ticket_source: <path TICKET.md analyst>
+ticket_source: <path TICKET.md analyst atau frontend:ticket>
 ---
 
 # <Fitur — jenis kerja, maksimal 8 kata>
@@ -57,7 +57,7 @@ Nilai di baris `[x]` adalah sidik (12 hex) **konten** yang disetujui user. Kejad
 
 `## Riwayat Rantai` mencatat satu baris per kejadian, bernomor urut: `akar` (`chain.py root`: `base_commit`, lane, sections, sidik akar), `draft`, `approve`, `reopen` (beserta keadaan brief), `eskalasi`, `amandemen`, dan `abandon`. Plafon re-entry, revisi, eskalasi, dan putaran ronde reviewer dihitung dari seksi ini. Sidik akar — frontmatter tanpa `status:` dan isi sebelum `## Chain` — hanya boleh berubah lewat `chain.py amend` atau `escalate`. Dokumen taskdir tidak pernah di-commit (Langkah 24).
 
-Baris `finding_source:` dan `findings:` hanya ditulis bila akar berangkat dari temuan review; permintaan kerja biasa menghilangkan keduanya sepenuhnya. Baris `ticket_source:` hanya ditulis bila akar berangkat dari tiket analyst (`SKILL.md` Phase 3 butir 6).
+Baris `finding_source:` dan `findings:` hanya ditulis bila akar berangkat dari temuan review; permintaan kerja biasa menghilangkan keduanya sepenuhnya. Baris `ticket_source:` hanya ditulis bila akar berangkat dari tiket analyst atau `frontend:ticket` (`SKILL.md` Phase 3 butir 6).
 
 ______________________________________________________________________
 

@@ -24,7 +24,7 @@ Disk (dokumen taskdir) dan git (dokumen tingkat repo) tetap sumber kebenaran; na
 
 Jalankan `<sync_payload.py> --taskdir <taskdir> --push`, atau `<sync_payload.py> --repo-docs <review | profile> --push` untuk dokumen repo (target per titik panggil di tabel atas).
 
-Skrip membaca config dan MCP key, memilih dokumen yang stabil, lalu memanggil sendiri tool server nataflow: cari task lewat identitasnya (buat bila belum ada), `upsert_workdir` di workspace task induknya, manifest `list_document`, `upsert_document` hanya untuk dokumen yang berbeda, lalu status task. Task tiket analyst baru ditutup `done` bila seluruh workdir di bawahnya tuntas. Isi dokumen tidak pernah lewat konteks model.
+Skrip membaca config dan MCP key, memilih dokumen yang stabil, lalu memanggil sendiri tool server nataflow: cari task lewat identitasnya (buat bila belum ada), `upsert_workdir` di workspace task induknya, manifest `list_document`, `upsert_document` hanya untuk dokumen yang berbeda, lalu status task. Taskdir bertiket `frontend:ticket` menempel ke task yang dicerminkan `ticket.py sync` (identitas `{"source":"frontenddev","ticket_key":<ticketdir>}`, Langkah 43) dan diperlakukan sama dengan task tiket analyst. Task tiket analyst baru ditutup `done` bila seluruh workdir di bawahnya tuntas. Isi dokumen tidak pernah lewat konteks model.
 
 Keluarannya tepat satu baris, yang disalin apa adanya sebagai segmen:
 

@@ -691,7 +691,61 @@ def inside_root(root: Path, rel: str) -> bool:
     return True
 
 
-# ---------------------------------------------------------------- tiket analyst (`ticket_source`)
+# ---------------------------------------------------------------- bukti `path:baris`
+# `tracked_files` dan `resolve_evidence_path` salinan persis `precondition_lib.py` backend (B11), ditagih sama oleh
+# `tests/frontend/test_43_tiket_cepat.py`. Ubah bersamaan.
+
+# Ekstensi berkas wajib memuat huruf: `0.0.0.0:4729` (host:port) dan `amazoncorretto:21` (tag image)
+# bukan bukti `path:baris` (B11).
+FILE_EXT = re.compile(r"\.[A-Za-z][A-Za-z0-9]*$")
+
+
+def tracked_files(root: Path) -> List[str]:
+    """`git ls-files` relatif root; kosong bila bukan repo git atau git gagal."""
+    try:
+        proc = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], capture_output=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    if proc.returncode != 0:
+        return []
+    return [p for p in proc.stdout.decode("utf-8", "surrogateescape").split("\0") if p]
+
+
+def resolve_evidence_path(root: Path, token: str, tracked: Optional[List[str]] = None) -> Tuple[str, str]:
+    """Resolusi path bukti `path:baris` (B11) → `(vonis, path)`.
+
+    `ok` — berkas ada di path itu. `suffix` — path tidak ada, tetapi tepat satu berkas terlacak
+    berakhiran `/<token>` (basename `RecallOrderService.java` atau path parsial `order/Svc.java`);
+    path kedua adalah path penuhnya. `ambigu` — lebih dari satu; path kedua daftar `, `-nya.
+    `bukan` — token bukan path berkas (tanpa `/` dan tanpa ekstensi berhuruf, serta bukan nama berkas
+    terlacak seperti `Dockerfile`), jadi bukan bukti. `hilang` — selain itu.
+    """
+    token = token.strip().removeprefix("./")
+    if (root / token).is_file():
+        return "ok", token
+    files = tracked_files(root) if tracked is None else tracked
+    hits = [p for p in files if p == token or p.endswith("/" + token)]
+    if "/" not in token and not FILE_EXT.search(token) and not hits:
+        return "bukan", ""
+    if len(hits) == 1:
+        return ("ok" if hits[0] == token else "suffix"), hits[0]
+    if len(hits) > 1:
+        return "ambigu", ", ".join(hits[:4]) + (f", +{len(hits) - 4} lainnya" if len(hits) > 4 else "")
+    return "hilang", ""
+
+
+def normalize_text(text: str) -> str:
+    """Buang BOM di awal, samakan CRLF/CR menjadi LF."""
+    return text.lstrip(BOM).replace("\r\n", "\n").replace("\r", "\n")
+
+
+def iter_outside_fences(text: str) -> Iterable[Tuple[int, str]]:
+    """`(nomor_baris, baris)` di luar blok kode berpagar (`fenced_mask`), nomor mulai 1."""
+    lines = normalize_text(text).split("\n")
+    return ((no, line) for no, (line, fenced) in enumerate(zip(lines, fenced_mask(lines)), start=1) if not fenced)
+
+
+# ---------------------------------------------------------------- tiket (`ticket_source`)
 # Kontrak serah-terima: `lead/SKILL.md` `## Parameter` dan `task/SKILL.md` Phase 3 butir 6. Kartu
 # menulis `AC-{n}`/`BR-{n}`; artefak frontend merujuknya `TAC-{n}`/`TBR-{n}`. Subjek commit di
 # `ticket_source_verdict` ditulis `analyst/skills/_common/ticket.py` (`approve`, `ref`) — ubah
@@ -701,6 +755,13 @@ TICKET_PATH_RE = re.compile(r"analyst/tickets/\d{10}-([a-z0-9]+(?:-[a-z0-9]+)*)/
 TICKET_AC_RE = re.compile(r"^- \*\*AC-(\d+)\*\*:")
 TICKET_ELICIT_H2 = re.compile(r"^## +Catatan Elisitasi\s*$")
 TICKET_ACTION = "Kembalikan ke `analyst:spec` (reopen → approve ulang); rantai engineer dilarang menyunting tiket."
+
+# Tiket cepat `frontend:ticket` (43 T4): kartu teknis di disk, tidak pernah di-commit, selalu bersegel. Ditulis
+# `skills/ticket/scripts/ticket.py`; segel dan baris `- **AC-{n}**:` sama dengan tiket analyst.
+FE_TICKETS_DIR = "frontenddev/tickets"
+FE_TICKET_PATH_RE = re.compile(r"frontenddev/tickets/\d{10}-([a-z0-9]+(?:-[a-z0-9]+)*)/TICKET\.md")
+FE_TICKET_ACTION = ("Buka ulang lewat `frontend:ticket` (`ticket.py reopen` → approve ulang); rantai engineer dilarang "
+                    "menyunting tiket.")
 
 
 def normalize_ticket_path(value: Any) -> str:
@@ -790,7 +851,8 @@ def ticket_seal_norm(text: str) -> str:
     return hashlib.sha256(("\n".join(head) + "\n\x00\n" + norm).encode("utf-8")).hexdigest()[:16]
 
 
-def sealed_verdict(root: Path, rel: str, fm: Dict[str, Any]) -> Optional[Tuple[str, str, str]]:
+def sealed_verdict(root: Path, rel: str, fm: Dict[str, Any],
+                   action: str = TICKET_ACTION) -> Optional[Tuple[str, str, str]]:
     """Vonis dari `approved_seal` bila tiket bersegel; None = tiket lama (vonis dari subjek commit).
 
     Segel menilai isi, bukan riwayat: suntingan sesudah READY → DRIFT di dalam maupun di luar git,
@@ -803,25 +865,48 @@ def sealed_verdict(root: Path, rel: str, fm: Dict[str, Any]) -> Optional[Tuple[s
     try:
         text = (root / rel).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
-        return "FAIL", f"`{rel}` tak terbaca ({exc})", TICKET_ACTION
+        return "FAIL", f"`{rel}` tak terbaca ({exc})", action
     now = ticket_seal(text)
     if now == seal:
         return "PASS", f"{rel} READY bersegel {seal}", ""
     if norm not in ("", "-") and ticket_seal_norm(text) == norm:   # hanya format yang berubah (38 N1)
         return "PASS", f"{rel} READY bersegel {norm} (tahan format)", ""
-    return ("FAIL", f"isi `{rel}` berubah sesudah disetujui (segel {seal}, sekarang {now}) — DRIFT",
-            TICKET_ACTION)
+    return ("FAIL", f"isi `{rel}` berubah sesudah disetujui (segel {seal}, sekarang {now}) — DRIFT", action)
+
+
+def fe_ticket_verdict(root: Path, rel: str) -> Tuple[str, str, str]:
+    """Tiket `frontend:ticket` (43 T4): `status: READY` dan segel cocok. Tanpa `elicitation` dan tanpa fallback
+    subjek commit — tiket ini tidak pernah di-commit, jadi tiket tanpa segel tidak pernah disetujui."""
+    path = root / rel
+    if not path.is_file():
+        return "FAIL", f"`{rel}` tidak ada di disk", "Minta path dari keluaran `frontend:ticket` (`TICKET — READY · …`)."
+    try:
+        fm, _ = split_frontmatter(path.read_text(encoding="utf-8"), strict=True)
+    except (OSError, UnicodeDecodeError, FrontmatterError) as exc:
+        return "FAIL", f"`{rel}`: frontmatter tak terbaca ({exc})", FE_TICKET_ACTION
+    status = str(fm.get("status") or "-")
+    if status != "READY":
+        return ("FAIL", f"tiket frontend berstatus `{status}` — wajib `READY`",
+                "Selesaikan tiket di `frontend:ticket` sampai READY.")
+    sealed = sealed_verdict(root, rel, fm, FE_TICKET_ACTION)
+    if sealed:
+        return sealed
+    return "FAIL", f"`{rel}` READY tanpa `approved_seal` — bukan tulisan `ticket.py approve`", FE_TICKET_ACTION
 
 
 def ticket_source_verdict(root: Path, value: Any) -> Tuple[str, str, str]:
     """`(status, ringkasan, tindakan)` untuk `ticket_source`: kosong → PASS; tiket wajib READY dan terkunci."""
     rel = normalize_ticket_path(value)
     if not rel:
-        return "PASS", "bukan dari tiket analyst", ""
+        return "PASS", "bukan dari tiket", ""
+    if FE_TICKET_PATH_RE.fullmatch(rel):
+        return fe_ticket_verdict(root, rel)
     m = TICKET_PATH_RE.fullmatch(rel)
     if not m:
-        return ("FAIL", f"`{rel}` bukan path TICKET.md analyst (analyst/tickets/<YYMMDDhhmm>-<slug>/TICKET.md)",
-                "Minta path dari keluaran `analyst:spec` (`SPEC — READY · <ticketdir>/TICKET.md`).")
+        return ("FAIL", f"`{rel}` bukan path TICKET.md analyst (analyst/tickets/<YYMMDDhhmm>-<slug>/TICKET.md) "
+                        f"maupun tiket frontend ({FE_TICKETS_DIR}/<YYMMDDhhmm>-<slug>/TICKET.md)",
+                "Minta path dari keluaran `analyst:spec` (`SPEC — READY · <ticketdir>/TICKET.md`) atau "
+                "`frontend:ticket` (`TICKET — READY · <ticketdir>/TICKET.md`).")
     path = root / rel
     if not path.is_file():
         return "FAIL", f"`{rel}` tidak ada di disk", "Minta path dari keluaran `analyst:spec`."

@@ -7,8 +7,9 @@ sendiri memanggil tool server lewat `nataflow_client` dengan MCP key `.claude/na
 baris segmen — isi dokumen tidak pernah lewat konteks model. Tanpa `--push` keluarannya argumen tool per fase.
 Sengaja bukan subperintah `chain.py`: `chain.py` satu-satunya penulis ledger, sedangkan sinkron hanya membaca.
 
-- `--taskdir <td>`: workdir `frontenddev:<repo>:<td>` tertaut ke task tiket analyst (`ticket_source`) atau ke task
-  baru ber-`workdir_key`. Dokumen taskdir tidak di-commit (Langkah 24), jadi isinya diambil dari disk (24 K14).
+- `--taskdir <td>`: workdir `frontenddev:<repo>:<td>` tertaut ke task tiket (`ticket_source`: tiket analyst, atau
+  tiket `frontend:ticket` yang dicerminkan `ticket.py sync`, 43 T3) atau ke task baru ber-`workdir_key`.
+  Dokumen taskdir tidak di-commit (Langkah 24), jadi isinya diambil dari disk (24 K14).
   `TASK.md` selalu, asal akarnya terkunci (`base_commit`); `FLOW.md`/`UI.md`/`CONTRACT.md` hanya bila baris
   ledger-nya `[x]` dan sah (`verify_chain_row`, definisi "stabil" yang sama dengan gerbang); brief dan
   `REVIEW-PLAN.md` bila hop BRIEF `[x]` sah, atau brief sudah `DONE`/`BLOCKED`; `report-NN.md`, `REVIEW.md`, dan
@@ -53,6 +54,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import nataflow_sync as ns  # noqa: E402
 from docs_git import head_sha  # noqa: E402
 from precondition_lib import (  # noqa: E402
+    FE_TICKET_PATH_RE,
+    FE_TICKETS_DIR,
     PROFILE_DIR_REL,
     TASKDIR_PATTERN,
     TICKET_PATH_RE,
@@ -266,15 +269,20 @@ def siblings_line(result: Dict[str, Any]) -> str:
             f"→ task {target['status'] if target else 'tidak diubah'} — argumen lewat `--json`")
 
 
-def ticket_key(task_text: str) -> Tuple[Optional[str], str]:
-    """`ticket_source` frontmatter → `ticket_key` analyst (dirname path `TICKET.md`), `None` tanpa tiket."""
+def ticket_key(task_text: str) -> Tuple[Optional[Dict[str, str]], str]:
+    """`ticket_source` frontmatter → identitas task tiket `{"source", "ticket_key"}` (dirname path `TICKET.md`),
+    `None` tanpa tiket. Tiket analyst bersumber `analyst`; tiket `frontend:ticket` bersumber `frontenddev` (43 T3),
+    persis identitas yang ditulis `skills/ticket/scripts/ticket.py sync`."""
     raw = ns.frontmatter_value(task_text, "ticket_source")
     if not raw:
         return None, ""
     path = normalize_ticket_path(raw)
+    if FE_TICKET_PATH_RE.fullmatch(path):
+        return {"source": SOURCE, "ticket_key": posixpath.dirname(path)}, ""
     if not TICKET_PATH_RE.fullmatch(path):
-        return None, f"`ticket_source: {raw}` bukan path `analyst/tickets/<YYMMDDhhmm>-<slug>/TICKET.md`"
-    return posixpath.dirname(path), ""
+        return None, (f"`ticket_source: {raw}` bukan path `analyst/tickets/<YYMMDDhhmm>-<slug>/TICKET.md` maupun "
+                      f"`{FE_TICKETS_DIR}/<YYMMDDhhmm>-<slug>/TICKET.md`")
+    return {"source": "analyst", "ticket_key": posixpath.dirname(path)}, ""
 
 
 def taskdir_plan(args, root: Path, config: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], List[str]]:
@@ -294,9 +302,10 @@ def taskdir_plan(args, root: Path, config: Dict[str, Any]) -> Tuple[Optional[Dic
         return diff_result(docs, lambda remote: disk_extras(root, remote, docs, td, repo, head, held), text)
 
     def phase1():
-        tkey, problem = ticket_key(task_text)
+        tident, problem = ticket_key(task_text)
         if problem:
             return None, None, [problem]
+        tkey = tident["ticket_key"] if tident else ""
         state, problem = taskdir_state(root, td)
         if problem:
             return None, None, [problem]
@@ -305,7 +314,7 @@ def taskdir_plan(args, root: Path, config: Dict[str, Any]) -> Tuple[Optional[Dic
         problems = ns.workdir_problems(key, name, status)
         if problems:
             return None, None, problems
-        ident = {"source": "analyst", "ticket_key": tkey} if tkey else {"source": SOURCE, "workdir_key": key}
+        ident = tident or {"source": SOURCE, "workdir_key": key}
         title = ns.h1_title(task_text) or name
         task = ns.task_args(config, args.workspace_id, ident, repo, title,
                             ns.pick_sections(task_text, TASK_SECTIONS) or title)
@@ -320,7 +329,7 @@ def taskdir_plan(args, root: Path, config: Dict[str, Any]) -> Tuple[Optional[Dic
         if tkey and status in ns.WORKDIR_FINAL:
             task["siblings"] = True
         meta = {"source": SOURCE, "repo": repo, "path": td, "lane": ns.frontmatter_value(task_text, "lane"),
-                "sections": ns.frontmatter_value(task_text, "sections"), "state": state, "ticket_key": tkey or ""}
+                "sections": ns.frontmatter_value(task_text, "sections"), "state": state, "ticket_key": tkey}
         payload = {"status": "PASS", "enabled": True, "url": config["url"], "repo": repo,
                    **ns.workspace_fields(args.workspace_id, args.workspace_choices), "task": task,
                    "workdir": ns.workdir_args(key, name, status, {k: v for k, v in meta.items() if v}),
