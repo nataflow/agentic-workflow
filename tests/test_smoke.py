@@ -22,6 +22,7 @@ BE_TK = "backenddev/tickets/2609250000-smoke"
 FE_TK = "frontenddev/tickets/2609250000-smoke"
 AN_NT = "analyst/notulen/2609250000-smoke"
 PR_TD = "product/smoke"
+FS_KT = ".fullstack/kontrak/2609250000-smoke"
 HOOK_STDIN = "SESSION"  # diganti payload SessionStart ber-cwd repo
 BASH_STDIN = json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash",
                          "tool_input": {"command": "ls"}})
@@ -64,6 +65,10 @@ CASES = [
     ("fullstack/skills/_common/explore.py", ["check", "--report", ".fullstack/explore/x.md", "--json"], True, None),
     ("fullstack/skills/_common/explore.py", ["seam", "--report", ".fullstack/explore/x.md", "--json"], True, None),
 
+    ("fullstack/skills/_common/contract.py", ["state", "--all", "--json"], True, None),
+    ("fullstack/skills/_common/contract.py", ["check", "--kontrak", FS_KT, "--json"], True, None),
+    ("fullstack/skills/_common/contract.py", ["new", "--slug", "smoke", "--title", "x", "--ticket", f"{AN_TD}/TICKET.md",
+                                               "--be", "api", "--fe", "fe", "--json"], True, None),
     ("fullstack/skills/explore/scripts/check_preconditions.py", ["--json"], True, None),
 
     ("backend/hooks/detect.py", ["--plugin", "backend"], "hook", HOOK_STDIN),
