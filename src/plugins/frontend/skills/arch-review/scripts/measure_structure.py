@@ -1,0 +1,908 @@
+#!/usr/bin/env python3
+"""Pengukur struktur repo frontend untuk `frontend:arch-review` (Langkah 45 A2).
+
+Skrip ini menghasilkan **kandidat**, bukan temuan: graf impor antar modul, siklus, berkas besar, nama yang
+menyimpang dari mayoritas folder lapisannya, nama berbahasa Indonesia, controller tanpa logika, dan blok kode
+berulang. Yang memutuskan kandidat mana yang benar-benar masalah adalah model sesudah membuka kodenya.
+
+Batas yang diakui: impor dibaca dari teks, bukan dari compiler. Specifier lokal yang tidak dapat diselesaikan dan
+`import()` berargumen dinamis didaftar di `unresolved`/`dynamic_imports` — graf dengan banyak entri itu tidak lengkap.
+
+- `--path <dir>`  — source root yang diukur (default: `source_root` profil, lalu `src`, lalu root repo).
+- `--limit <n>`   — baris per daftar pada keluaran teks (default 15); jumlah total selalu dicetak. `--json` utuh.
+
+Read-only. Exit 0 = terukur, 1 = tidak dapat diukur. Python Standard Library saja.
+"""
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+from typing import Any, Dict, Iterable, List, NamedTuple, Optional, Set, Tuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_common"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from precondition_lib import cli, find_repo_root, is_git_repo, profile_dir_for  # noqa: E402
+from naming_words import INDONESIAN_WORDS  # noqa: E402
+
+CODE_EXT = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".svelte")
+RESOLVE_SUFFIX = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".svelte", ".svelte.ts", ".svelte.js", ".d.ts",
+                  ".native.ts", ".native.tsx", ".ios.tsx", ".android.tsx", ".web.tsx")
+SKIP_PARTS = {"node_modules", "dist", "build", "coverage", ".svelte-kit", ".next", ".expo", "vendor", "generated",
+              "__generated__"}
+TEST_FILE = re.compile(r"(?:\.(?:test|spec|stories)\.|(?:^|/)(?:__tests__|__mocks__|tests?|e2e|mocks|fixtures)/|"
+                       r"(?:^|/)test-(?:helpers?|utils?|setup)\.)")
+VIRTUAL = re.compile(r"^(?:\$app|\$env|\$service-worker|virtual:|node:|\./\$types)")
+FEATURE_DIRS = ("features", "modules")
+SHELL_DIRS = ("routes", "app", "router", "routing", "navigation")
+COMPOSITION_DIRS = ("pages", "views", "screens")
+ROLE_DIRS = {"dto", "services", "service", "api", "actions", "hooks", "view-model", "view-models", "controllers",
+             "controller", "stores", "store", "queries", "mutations", "schemas", "types", "utils"}
+BOUNDARY_TOOLS = ("dependency-cruiser", "eslint-plugin-boundaries", "eslint-plugin-import", "eslint-plugin-import-x",
+                  "steiger", "@nx/eslint-plugin", "@softarc/sheriff-core")
+LARGE_FILE_LINES = 300
+MANY_FEATURES = 3
+MEDIUM_FILES = 120           # repo tidak feature-first tetap terukur lewat jumlah berkasnya
+DUP_WINDOW = 10
+DUP_FILES = 3
+
+
+class ImportRef(NamedTuple):
+    line: int
+    spec: str
+    names: Tuple[str, ...]
+    type_only: bool
+
+
+class Edge(NamedTuple):
+    source: str
+    line: int
+    target: str
+    names: Tuple[str, ...]
+    kind: str            # runtime | type | keys
+
+
+# --- Pembacaan sumber ---------------------------------------------------------------------------
+
+_REGEX_BEFORE = set("(,=:[!&|?{;\n")
+_REGEX_LITERAL = re.compile(r"/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[])+/[a-z]*")
+
+
+def mask(text: str, strings: bool = False) -> str:
+    """Komentar dan template literal diganti spasi (panjang dan baris tetap); `strings=True` mengosongkan string juga."""
+    out = list(text)
+    i, n, prev = 0, len(text), "\n"
+
+    def blank(a: int, b: int) -> None:
+        for k in range(a, min(b, n)):
+            if out[k] != "\n":
+                out[k] = " "
+
+    while i < n:
+        c = text[i]
+        two = text[i:i + 2]
+        if two == "//" and prev != ":":
+            end = text.find("\n", i)
+            end = n if end == -1 else end
+            blank(i, end)
+            i = end
+            continue
+        if two == "/*" or text.startswith("<!--", i):
+            closer = "*/" if two == "/*" else "-->"
+            end = text.find(closer, i + 2)
+            end = n if end == -1 else end + len(closer)
+            blank(i, end)
+            i = end
+            continue
+        if c in "'\"":
+            j = i + 1
+            while j < n and text[j] not in (c, "\n"):
+                j += 2 if text[j] == "\\" else 1
+            if strings:
+                blank(i + 1, j)
+            i, prev = min(j + 1, n), c
+            continue
+        if c == "`":
+            j = i + 1
+            while j < n and text[j] != "`":
+                j += 2 if text[j] == "\\" else 1
+            blank(i + 1, j)
+            i, prev = min(j + 1, n), c
+            continue
+        if c == "/" and (prev in _REGEX_BEFORE or text[max(0, i - 7):i].rstrip().endswith("return")):
+            m = _REGEX_LITERAL.match(text, i)
+            if m:
+                blank(i, m.end())
+                i, prev = m.end(), "/"
+                continue
+        if not c.isspace():
+            prev = c
+        i += 1
+    return "".join(out)
+
+
+_SCRIPT = re.compile(r"<script\b[^>]*>(.*?)</script\s*>", re.DOTALL | re.IGNORECASE)
+
+
+def script_only(text: str) -> str:
+    """Berkas `.svelte`: markup dan style dikosongkan, nomor baris tetap."""
+    keep = [False] * len(text)
+    for m in _SCRIPT.finditer(text):
+        for k in range(m.start(1), m.end(1)):
+            keep[k] = True
+    return "".join(c if keep[k] or c == "\n" else " " for k, c in enumerate(text))
+
+
+_STATIC = re.compile(r"(?<![\w$.@])(?P<kw>import|export)\s*(?P<type>type\b(?!\s*(?:,|from\b)))?\s*"
+                     r"(?P<clause>[\w$*{},\s]*?)\s*(?<![\w$])from\s*(?P<q>['\"])(?P<spec>[^'\"\n]+)(?P=q)")
+_BARE = re.compile(r"(?<![\w$.@])import\s*(?P<q>['\"])(?P<spec>[^'\"\n]+)(?P=q)")
+_CALL = re.compile(r"(?<![\w$.])(?:import|require)\s*\(\s*(?:(?P<q>['\"])(?P<spec>[^'\"\n]+)(?P=q)\s*[,)]|(?P<dyn>[^\s)'\"]))")
+
+
+def line_of(text: str, pos: int) -> int:
+    return text.count("\n", 0, pos) + 1
+
+
+def clause_names(clause: str) -> Tuple[Tuple[str, ...], bool]:
+    """Nama yang diimpor (nama asli, bukan alias) dan apakah seluruhnya `type`."""
+    names: List[str] = []
+    inline_types = 0
+    m = re.search(r"\{(.*)\}", clause, re.DOTALL)
+    for part in (m.group(1).split(",") if m else []):
+        words = part.split()
+        if not words:
+            continue
+        if words[0] == "type" and len(words) > 1 and words[1] != "as":
+            inline_types += 1
+            words = words[1:]
+        names.append(words[0])
+    outside = re.sub(r"\{.*\}", "", clause, flags=re.DOTALL)
+    for part in outside.split(","):
+        words = part.split()
+        if words:
+            names.append("*" if words[0] == "*" else words[0])
+    return tuple(names), bool(names) and inline_types == len(names)
+
+
+def parse_imports(code: str) -> Tuple[List[ImportRef], List[int]]:
+    """`code` sudah lewat `mask`. Mengembalikan impor dan baris `import()` berargumen dinamis."""
+    refs: List[ImportRef] = []
+    dynamic: List[int] = []
+    for m in _STATIC.finditer(code):
+        names, all_types = clause_names(m.group("clause"))
+        refs.append(ImportRef(line_of(code, m.start()), m.group("spec"), names, bool(m.group("type")) or all_types))
+    for m in _BARE.finditer(code):
+        refs.append(ImportRef(line_of(code, m.start()), m.group("spec"), (), False))
+    for m in _CALL.finditer(code):
+        if m.group("spec"):
+            refs.append(ImportRef(line_of(code, m.start()), m.group("spec"), (), False))
+        else:
+            dynamic.append(line_of(code, m.start()))
+    return sorted(refs), sorted(dynamic)
+
+
+# --- Alias dan resolusi --------------------------------------------------------------------------
+
+def read_jsonc(path: Path) -> Dict[str, Any]:
+    """`tsconfig.json`: JSON berkomentar dan berkoma penutup. Tidak terbaca → `{}`."""
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError):
+        return {}
+    out, i, n = [], 0, len(text)
+    while i < n:
+        if text[i] == '"':
+            j = i + 1
+            while j < n and text[j] != '"':
+                j += 2 if text[j] == "\\" else 1
+            out.append(text[i:j + 1])
+            i = j + 1
+        elif text.startswith("//", i):
+            end = text.find("\n", i)
+            i = n if end == -1 else end
+        elif text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            i = n if end == -1 else end + 2
+        else:
+            out.append(text[i])
+            i += 1
+    try:
+        data = json.loads(re.sub(r",(\s*[}\]])", r"\1", "".join(out)))
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def tsconfig_paths(path: Path, seen: Optional[Set[Path]] = None) -> Dict[str, List[Path]]:
+    """`compilerOptions.paths` beserta rantai `extends` lokal; milik berkas terdekat menang."""
+    seen = seen if seen is not None else set()
+    path = path.resolve()
+    if path in seen or not path.is_file():
+        return {}
+    seen.add(path)
+    data = read_jsonc(path)
+    result: Dict[str, List[Path]] = {}
+    parents = data.get("extends", [])
+    for parent in parents if isinstance(parents, list) else [parents]:
+        if isinstance(parent, str) and parent.startswith("."):
+            target = path.parent / parent
+            result.update(tsconfig_paths(target if target.suffix == ".json" else Path(f"{target}.json"), seen))
+    for ref in data.get("references", []) if isinstance(data.get("references"), list) else []:
+        if isinstance(ref, dict) and isinstance(ref.get("path"), str):
+            target = path.parent / ref["path"]
+            for key, value in tsconfig_paths(target / "tsconfig.json" if target.is_dir() else target, seen).items():
+                result.setdefault(key, value)
+    options = data.get("compilerOptions")
+    options = options if isinstance(options, dict) else {}
+    base = path.parent / options["baseUrl"] if isinstance(options.get("baseUrl"), str) else path.parent
+    paths = options.get("paths")
+    for key, targets in (paths.items() if isinstance(paths, dict) else []):
+        if isinstance(targets, list):
+            result[key] = [Path(os.path.normpath(base / t)) for t in targets if isinstance(t, str)]
+    return result
+
+
+_ALIAS_PATH = r"[^'\":\n]*['\"](?P<path>\.{0,2}/?[\w./*-]+)['\"]"     # './src', path.resolve(__dirname, './src'), new URL(...)
+_ALIAS_ENTRY = re.compile(r"['\"]?(?P<key>[@~$#][\w$@~#/*-]*)['\"]?\s*:" + _ALIAS_PATH)
+_ALIAS_ITEM = re.compile(r"\bfind\s*:\s*['\"](?P<key>[^'\"\n]+)['\"]\s*,\s*replacement\s*:" + _ALIAS_PATH)
+
+
+def config_aliases(app_root: Path) -> Dict[str, List[Path]]:
+    """Alias bundler yang ditulis literal di `vite.config.*`, `svelte.config.*`, atau `babel.config.*`."""
+    result: Dict[str, List[Path]] = {}
+    for name in ("vite.config", "svelte.config", "babel.config", "metro.config"):
+        for ext in (".ts", ".js", ".mjs", ".cjs"):
+            path = app_root / (name + ext)
+            if not path.is_file():
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+            entries = [e for m in re.finditer(r"\balias\b\s*:\s*\{(?P<body>[^{}]*)\}", text)
+                       for e in _ALIAS_ENTRY.finditer(m.group("body"))] + list(_ALIAS_ITEM.finditer(text))
+            for entry in entries:
+                target = Path(os.path.normpath(app_root / entry.group("path").lstrip("/").removesuffix("/*")))
+                key = entry.group("key").removesuffix("/*").rstrip("/")
+                result.setdefault(key, [target])
+                result.setdefault(key + "/*", [target / "*"])
+    return result
+
+
+def workspace_packages(root: Path, files: Iterable[str]) -> Dict[str, Path]:
+    """Nama paket monorepo → direktorinya."""
+    result: Dict[str, Path] = {}
+    for rel in files:
+        if rel.endswith("/package.json"):
+            name = read_jsonc(root / rel).get("name")
+            if isinstance(name, str) and name:
+                result[name] = (root / rel).parent
+    return result
+
+
+class Resolver:
+    def __init__(self, root: Path, app_root: Path, source_root: Path, files: Set[str], packages: Dict[str, Path]):
+        self.root, self.files, self.packages = root, files, packages
+        aliases: Dict[str, List[Path]] = {}
+        for name in ("tsconfig.json", "tsconfig.app.json", "jsconfig.json"):
+            for key, value in tsconfig_paths(app_root / name).items():
+                aliases.setdefault(key, value)
+        for key, value in config_aliases(app_root).items():
+            aliases.setdefault(key, value)
+        if (source_root / "lib").is_dir():
+            aliases.setdefault("$lib", [source_root / "lib"])
+            aliases.setdefault("$lib/*", [source_root / "lib" / "*"])
+        # Pola terpanjang dulu: `@/lib/*` menang atas `@/*`.
+        self.aliases = sorted(aliases.items(), key=lambda kv: -len(kv[0].split("*", 1)[0]))
+
+    def _probe(self, base: Path) -> str:
+        """Path relatif root repo dari satu calon, atau kosong."""
+        try:
+            rel = Path(os.path.normpath(base)).relative_to(self.root).as_posix()
+        except ValueError:
+            return ""
+        candidates = [rel] + [rel + s for s in RESOLVE_SUFFIX]
+        stem, ext = os.path.splitext(rel)
+        if ext in (".js", ".jsx", ".mjs"):
+            candidates += [stem + ".ts", stem + ".tsx"]
+        candidates += [f"{rel}/index{s}" for s in RESOLVE_SUFFIX[:7]]
+        return next((c for c in candidates if c in self.files), "")
+
+    def _alias_targets(self, spec: str) -> Optional[List[Path]]:
+        for key, targets in self.aliases:
+            if key.endswith("*") and key != "*" and spec.startswith(key[:-1]):
+                rest = spec[len(key) - 1:]
+                return [Path(str(t).replace("*", rest)) if "*" in str(t) else t for t in targets]
+            if key == spec:
+                return targets
+        return None
+
+    def resolve(self, source: str, spec: str) -> Tuple[str, str]:
+        """`(vonis, path)`: `local`, `asset`, `external`, atau `unresolved`."""
+        spec = spec.split("?", 1)[0]
+        if VIRTUAL.match(spec):
+            return "external", ""
+        if spec.startswith("."):
+            bases: Optional[List[Path]] = [self.root / os.path.dirname(source) / spec]
+        else:
+            bases = self._alias_targets(spec)
+            if bases is None:
+                package = next((p for p in sorted(self.packages, key=len, reverse=True)
+                                if spec == p or spec.startswith(p + "/")), None)
+                if package:
+                    rest = spec[len(package):].strip("/")
+                    home = self.packages[package]
+                    bases = [home / rest, home / "src" / rest] if rest else [home / "src" / "index", home / "index"]
+                elif re.match(r"^(?:@/|~/|\$|#)", spec):
+                    return "unresolved", ""
+                else:
+                    return "external", ""
+        for base in bases:
+            hit = self._probe(base)
+            if hit:
+                return ("local" if hit.endswith(CODE_EXT) else "asset"), hit
+        if any(base.is_file() for base in bases):
+            return "asset", ""
+        return "unresolved", ""
+
+
+# --- Klasifikasi modul ---------------------------------------------------------------------------
+
+def singular(word: str) -> str:
+    word = word.lower()
+    if word.endswith("ies") and len(word) > 4:
+        return word[:-3] + "y"
+    return word[:-1] if word.endswith("s") and not word.endswith("ss") and len(word) > 3 else word
+
+
+DOMAIN_PACKAGE = re.compile(r"^(?:domain|feature)-(?P<name>.+)$")
+
+
+def feature_of(parts: Tuple[str, ...]) -> str:
+    if parts[:1] == ("packages",) and len(parts) > 2:
+        m = DOMAIN_PACKAGE.match(parts[1])
+        return m.group("name") if m else ""
+    for i, part in enumerate(parts[:-1]):
+        if part in FEATURE_DIRS and i + 1 < len(parts) - 1:
+            return parts[i + 1]
+    return ""
+
+
+class Modules:
+    """Zona tiap berkas relatif source root: `routes`, `pages`, `feature:<nama>`, atau `shared`.
+
+    `routes` mencakup cangkang aplikasi: folder rute/router dan berkas langsung di source root (`App.tsx`, `main.ts`),
+    yang tugasnya memang mengimpor semua lapisan di bawahnya.
+    """
+
+    def __init__(self, source_rel: str, files: Iterable[str]):
+        self.prefix = "" if source_rel in ("", ".") else source_rel.rstrip("/") + "/"
+        self.features = sorted({f for f in (feature_of(self.parts(p)) for p in files) if f})
+        self.by_key = {singular(f): f for f in self.features}
+
+    def parts(self, rel: str) -> Tuple[str, ...]:
+        parts = Path(rel[len(self.prefix):] if rel.startswith(self.prefix) else rel).parts
+        if parts[:1] == ("apps",) and len(parts) > 2:
+            parts = parts[2:]
+        for wrapper in ("src", "lib"):
+            if parts[:1] == (wrapper,) and len(parts) > 1:
+                parts = parts[1:]
+        return parts
+
+    def scattered_owner(self, rel: str) -> str:
+        """Fitur yang namanya dipakai folder atau berkas di luar folder fitur, mis. `components/projects/`."""
+        parts = self.parts(rel)
+        if parts[:1] == ("packages",):
+            return ""
+        for part in parts[:-1]:
+            owner = self.by_key.get(singular(part))
+            if owner:
+                return owner
+        # Nama berkas hanya dihitung di folder lapisan (`api/orders.ts`); `ui/User.tsx` bisa jadi ikon.
+        if len(parts) > 1 and parts[-2] in ROLE_DIRS:
+            return self.by_key.get(singular(parts[-1].split(".", 1)[0]), "")
+        return ""
+
+    def zone(self, rel: str) -> str:
+        if self.prefix and not rel.startswith(self.prefix):
+            return "external-package"
+        parts = self.parts(rel)
+        feature = feature_of(parts)
+        if feature:
+            return f"feature:{feature}"
+        head = parts[0] if parts else ""
+        direct = rel[len(self.prefix):] if self.prefix else ""
+        if (head in SHELL_DIRS and len(parts) > 1) or (direct and "/" not in direct):
+            return "routes"
+        if head in COMPOSITION_DIRS and len(parts) > 1:
+            return "pages"
+        owner = self.scattered_owner(rel)
+        return f"feature:{owner}" if owner else "shared"
+
+
+def edge_kind(ref: ImportRef, target: str) -> str:
+    if ref.type_only or ".dto." in target or target.endswith(".d.ts"):
+        return "type"
+    if ref.names and all(re.fullmatch(r"[A-Z][A-Z0-9_]*_KEYS", n) for n in ref.names):
+        return "keys"
+    return "runtime"
+
+
+def strongly_connected(graph: Dict[str, Set[str]]) -> List[List[str]]:
+    """Tarjan iteratif; hanya komponen ≥ 2 simpul."""
+    index: Dict[str, int] = {}
+    low: Dict[str, int] = {}
+    on_stack: Set[str] = set()
+    stack: List[str] = []
+    result: List[List[str]] = []
+    for start in sorted(graph):
+        if start in index:
+            continue
+        work = [(start, iter(sorted(graph.get(start, ()))))]
+        index[start] = low[start] = len(index)
+        stack.append(start)
+        on_stack.add(start)
+        while work:
+            node, children = work[-1]
+            for child in children:
+                if child not in index:
+                    index[child] = low[child] = len(index)
+                    stack.append(child)
+                    on_stack.add(child)
+                    work.append((child, iter(sorted(graph.get(child, ())))))
+                    break
+                if child in on_stack:
+                    low[node] = min(low[node], index[child])
+            else:
+                work.pop()
+                if work:
+                    low[work[-1][0]] = min(low[work[-1][0]], low[node])
+                if low[node] == index[node]:
+                    group = []
+                    while True:
+                        item = stack.pop()
+                        on_stack.discard(item)
+                        group.append(item)
+                        if item == node:
+                            break
+                    if len(group) > 1:
+                        result.append(sorted(group))
+    return sorted(result, key=lambda g: (-len(g), g))
+
+
+# --- Penamaan ------------------------------------------------------------------------------------
+
+_WORD = re.compile(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+")
+_IDENT = r"[A-Za-z_$][\w$]*"
+_DECLARATIONS = (
+    re.compile(rf"\b(?:const|let|var)\s+(?P<name>{_IDENT})\s*(?=[:=;,\n])"),
+    re.compile(rf"\bfunction\s*\*?\s+(?P<name>{_IDENT})\s*(?=[(<])"),
+    re.compile(rf"\b(?:interface|class|enum)\s+(?P<name>{_IDENT})\s*(?=[{{<]|extends\b|implements\b)"),
+    re.compile(rf"\btype\s+(?P<name>{_IDENT})\s*(?=[=<])"),
+)
+_GROUPS = (
+    re.compile(r"\b(?:const|let|var)\s*[{\[](?P<body>[^{}\[\]=]*)[}\]]\s*(?::[^=\n]*)?="),
+    re.compile(rf"\bfunction\b\s*{_IDENT}?\s*(?:<[^>()]*>)?\((?P<body>[^()]*)\)"),
+    re.compile(r"\((?P<body>[^()]*)\)\s*(?::[^=\n(){}]*)?=>"),
+)
+
+
+def split_words(name: str) -> List[str]:
+    return [w.lower() for w in _WORD.findall(name)]
+
+
+def declared_names(code: str) -> List[Tuple[str, int]]:
+    """Nama yang dideklarasikan; `code` tanpa komentar dan isi string."""
+    found = [(m.group("name"), line_of(code, m.start("name"))) for rx in _DECLARATIONS for m in rx.finditer(code)]
+    for rx in _GROUPS:
+        for m in rx.finditer(code):
+            offset = m.start("body")
+            for part in re.finditer(r"[^,]+", m.group("body")):
+                # `{ nama: customerName }` → alias yang dideklarasikan; `value: Tipe` → parameter.
+                head = part.group(0).split("=", 1)[0]
+                names = re.findall(_IDENT, head)
+                if not names:
+                    continue
+                pick = names[-1] if rx is _GROUPS[0] else names[0]
+                found.append((pick, line_of(code, offset + part.start() + head.find(pick))))
+    return sorted(set(found), key=lambda x: (x[1], x[0]))
+
+
+def file_stem(name: str) -> str:
+    return name.split(".", 1)[0]
+
+
+def name_style(stem: str) -> str:
+    if re.fullmatch(r"[a-z0-9]+", stem):
+        return "lower"             # satu kata: sah untuk kebab, camel, maupun snake
+    if re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)+", stem):
+        return "kebab"
+    if re.fullmatch(r"[a-z0-9]+(?:_[a-z0-9]+)+", stem):
+        return "snake"
+    if re.fullmatch(r"[A-Z][A-Za-z0-9]*", stem):
+        return "pascal"
+    return "camel" if re.fullmatch(r"[a-z][A-Za-z0-9]*", stem) else "other"
+
+
+def file_signature(name: str) -> Tuple[str, str, str]:
+    """`(gaya, prefix use, suffix peran)`: `order.query.ts` → `(lower, '', .query)`."""
+    stem = file_stem(name)
+    suffix = name[len(stem):]
+    for ext in CODE_EXT:
+        if suffix.endswith(ext):
+            suffix = suffix[:-len(ext)]
+            break
+    return name_style(stem), "use" if re.match(r"use[A-Z]", stem) else "", suffix
+
+
+def naming_outliers(files: Iterable[str]) -> List[Dict[str, Any]]:
+    """Berkas yang menyimpang dari mayoritas (≥ 60%, ≥ 3 berkas) di folder lapisan bernama sama.
+
+    Hanya folder fitur: `shared/api/` memuat infrastruktur, bukan lapisan yang sama dengan `features/*/api/`.
+    """
+    groups: Dict[str, List[str]] = defaultdict(list)
+    for rel in files:
+        parent = Path(rel).parent.name
+        if parent in ROLE_DIRS and file_stem(Path(rel).name) != "index":
+            groups[parent].append(rel)
+    result = []
+    for role, members in sorted(groups.items()):
+        signatures = {rel: file_signature(Path(rel).name) for rel in members}
+        shape = Counter((s[1], s[2]) for s in signatures.values())
+        styles = Counter(s[0] for s in signatures.values() if s[0] != "lower")
+        top, count = shape.most_common(1)[0]
+        style, style_count = styles.most_common(1)[0] if styles else ("", 0)
+        for rel, (own_style, prefix, suffix) in sorted(signatures.items()):
+            reasons = []
+            if count >= 3 and count / len(members) >= 0.6 and (prefix, suffix) != top:
+                reasons.append(f"pola `{prefix}*{suffix}` ≠ mayoritas `{top[0]}*{top[1]}` ({count}/{len(members)})")
+            total = sum(styles.values())
+            if style_count >= 3 and style_count / total >= 0.6 and own_style not in ("lower", style):
+                reasons.append(f"gaya {own_style} ≠ mayoritas {style} ({style_count}/{total})")
+            if reasons:
+                result.append({"file": rel, "role": role, "reason": "; ".join(reasons)})
+    return result
+
+
+# --- Pengukuran ----------------------------------------------------------------------------------
+
+def list_files(root: Path) -> List[str]:
+    """Berkas ter-track dan yang belum ter-track tetapi tidak diabaikan git, yang ada di disk."""
+    proc = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "-co", "--exclude-standard"],
+                          capture_output=True, timeout=60)
+    names = proc.stdout.decode("utf-8", "surrogateescape").split("\0") if proc.returncode == 0 else []
+    return sorted({n for n in names if n and not SKIP_PARTS.intersection(Path(n).parts) and (root / n).is_file()})
+
+
+def code_lines(masked: str) -> List[Tuple[int, str]]:
+    return [(i, re.sub(r"\s+", " ", line.strip())) for i, line in enumerate(masked.splitlines(), 1) if line.strip()]
+
+
+_LOGIC = re.compile(r"\$state\b|\$effect\b|\buse(?:State|Reducer|Effect|Callback|Form|Navigate|Router|Mutation)\b|"
+                    r"\b(?:create|use)\w*Mutation\b|\bmutate(?:Async)?\b|\bgoto\(|\bnavigate\(|\brouter\.|"
+                    r"\$derived\.by\b|\bwritable\(|\bif\s*\(|\bfilter\(|\bawait\b|&&|\|\||\s\?\s")
+
+
+def is_controller(rel: str) -> bool:
+    name = Path(rel).name
+    return ".controller." in name or bool(re.match(r"use\w+(?:Page|Screen|Controller)\.", name))
+
+
+# Getter penerus, `return x;`, dan penutup kurung: berulang karena bentuk kode, bukan karena aturan yang disalin.
+_BOILERPLATE = re.compile(r"^(?:(?:readonly\s+)?get \w+\(\).*|return [\w.$?]+;?|[\w$]+,|[\W_]*)$")
+
+
+def duplicate_blocks(sources: Dict[str, List[Tuple[int, str]]]) -> List[Dict[str, Any]]:
+    """Jendela `DUP_WINDOW` baris kode yang sama di ≥ `DUP_FILES` berkas, digabung bila berurutan."""
+    windows: Dict[str, List[Tuple[str, int]]] = defaultdict(list)
+    for rel, lines in sources.items():
+        body = [(n, l) for n, l in lines if not re.match(r"(?:import|export)\b[^=(]*\bfrom\b|import\b", l)]
+        for i in range(len(body) - DUP_WINDOW + 1):
+            chunk = [l for _, l in body[i:i + DUP_WINDOW]]
+            if sum(1 for l in chunk if not _BOILERPLATE.match(l)) >= 6:
+                windows["\n".join(chunk)].append((rel, body[i][0]))
+    merged: Dict[Tuple[str, ...], Dict[str, int]] = {}
+    for hits in windows.values():
+        files = tuple(sorted({rel for rel, _ in hits}))
+        if len(files) >= DUP_FILES:
+            first = merged.setdefault(files, {})
+            for rel, line in hits:
+                first[rel] = min(first.get(rel, line), line)
+    result: List[Tuple[str, ...]] = []
+    for files in sorted(merged, key=lambda f: (-len(f), f)):
+        if not any(set(files) <= set(kept) for kept in result):   # keluarga berkas yang sama dilaporkan sekali
+            result.append(files)
+    return [{"files": [f"{rel}:{merged[files][rel]}" for rel in files]} for files in result]
+
+
+def repeated_functions(masked: Dict[str, str]) -> List[Dict[str, Any]]:
+    """Fungsi tingkat modul bernama sama di ≥ 3 berkas."""
+    homes: Dict[str, List[str]] = defaultdict(list)
+    rx = re.compile(rf"^(?:export\s+)?(?:async\s+)?(?:function\s+(?P<a>{_IDENT})\s*[(<]|"
+                    rf"const\s+(?P<b>{_IDENT})\s*(?::[^=\n]+)?=\s*(?:async\s*)?(?:\([^()]*\)|{_IDENT})\s*(?::[^=\n]+)?=>)",
+                    re.MULTILINE)
+    for rel, code in masked.items():
+        if "/routes/" in f"/{rel}" or "/app/" in f"/{rel}":
+            continue
+        for m in rx.finditer(code):
+            homes[m.group("a") or m.group("b")].append(f"{rel}:{line_of(code, m.start())}")
+    return [{"name": name, "files": places} for name, places in sorted(homes.items())
+            if len({p.rsplit(":", 1)[0] for p in places}) >= DUP_FILES]
+
+
+def indonesian_names(sources: Dict[str, str], source_prefix: str) -> List[Dict[str, Any]]:
+    """Satu entri per kata: tempat, jumlah, dan apakah padanan Inggrisnya juga dipakai (konsep bernama ganda)."""
+    dto_fields: Set[str] = set()
+    for rel, code in sources.items():
+        if ".dto." in rel or "/dto/" in rel:
+            dto_fields.update(re.findall(rf"\b({_IDENT})\s*\??\s*:", code))
+    places: Dict[str, List[str]] = defaultdict(list)
+    examples: Dict[str, Set[str]] = defaultdict(set)
+    vocabulary: Set[str] = set()
+    seen_paths: Set[str] = set()
+    for rel, code in sources.items():
+        inner = rel[len(source_prefix):] if rel.startswith(source_prefix) else rel
+        parts = inner.split("/")
+        for i, part in enumerate(parts):
+            label = file_stem(part) if i == len(parts) - 1 else part
+            here = "/".join(parts[:i + 1])
+            words = split_words(label)
+            vocabulary.update(words)
+            if here in seen_paths:
+                continue
+            seen_paths.add(here)
+            for word in words:
+                if word in INDONESIAN_WORDS:
+                    places[word].append(f"{rel}:1" if i == len(parts) - 1 else f"{source_prefix}{here}/")
+                    examples[word].add(part)
+        if ".dto." in rel or "/dto/" in rel:
+            continue
+        for name, line in declared_names(code):
+            words = split_words(name)
+            vocabulary.update(words)
+            if name in dto_fields:
+                continue
+            for word in words:
+                if word in INDONESIAN_WORDS:
+                    places[word].append(f"{rel}:{line}")
+                    examples[word].add(name)
+    result = []
+    for word, where in places.items():
+        english = INDONESIAN_WORDS[word]
+        both = sorted(e for e in english if e in vocabulary or singular(e) in {singular(v) for v in vocabulary})
+        result.append({"word": word, "english": list(english), "count": len(where), "places": where,
+                       "names": sorted(examples[word]), "also_named": both})
+    return sorted(result, key=lambda r: (not r["also_named"], -r["count"], r["word"]))
+
+
+def read_profile(root: Path) -> Dict[str, Any]:
+    return read_jsonc(profile_dir_for(root) / "index.json")
+
+
+def suggest_scale(features: int, apps: int, composers: int, files: int) -> Tuple[str, str]:
+    if apps >= 2:
+        return "large", f"{apps} aplikasi di satu repo berbagi kode"
+    if features >= 16:
+        return "large", f"{features} fitur"
+    facts = f"{features} fitur, {files} berkas, {composers} berkas fitur/shared menggabungkan ≥ {MANY_FEATURES} fitur"
+    return ("medium" if features >= 4 or composers or files >= MEDIUM_FILES else "small"), facts
+
+
+def measure(root: Path, path: str = "") -> Dict[str, Any]:
+    profile = read_profile(root)
+    configured = profile.get("source_root") if isinstance(profile.get("source_root"), str) else ""
+    source = path or configured or ("src" if (root / "src").is_dir() else ".")
+    source_root = (root / source).resolve()
+    try:
+        source_rel = source_root.relative_to(root).as_posix()
+    except ValueError:
+        raise ValueError(f"path `{source}` berada di luar repo")
+    if not source_root.is_dir():
+        raise ValueError(f"source root `{source}` tidak ada")
+    prefix = "" if source_rel == "." else source_rel + "/"
+    everything = list_files(root)
+    all_code = [f for f in everything if f.endswith(CODE_EXT) and not f.endswith(".d.ts")]
+    in_scope = [f for f in all_code if f.startswith(prefix)]
+    files = [f for f in in_scope if not TEST_FILE.search(f[len(prefix):])]
+    if not files:
+        raise ValueError(f"tidak ada berkas kode di `{source_rel}`")
+    app_root = source_root
+    while app_root != root and not (app_root / "package.json").is_file():
+        app_root = app_root.parent
+    packages = workspace_packages(root, everything)
+    resolver = Resolver(root, app_root, source_root, set(everything), packages)
+    modules = Modules(source_rel, files)
+
+    raw: Dict[str, str] = {}
+    size: Dict[str, int] = {}
+    unreadable: List[str] = []
+    for rel in files:
+        try:
+            text = (root / rel).read_text(encoding="utf-8-sig")
+        except UnicodeDecodeError:
+            unreadable.append(rel)
+            continue
+        if rel.endswith(".svelte"):
+            size[rel] = sum(1 for line in text.splitlines() if line.strip())
+            text = script_only(text)
+        raw[rel] = text
+    masked = {rel: mask(text) for rel, text in raw.items()}
+    bare = {rel: mask(text, strings=True) for rel, text in raw.items()}
+    lines = {rel: code_lines(code) for rel, code in masked.items()}
+
+    edges: List[Edge] = []
+    unresolved: List[str] = []
+    dynamic: List[str] = []
+    imports = 0
+    for rel, code in masked.items():
+        refs, dyn = parse_imports(code)
+        dynamic += [f"{rel}:{n}" for n in dyn]
+        for ref in refs:
+            imports += 1
+            verdict, target = resolver.resolve(rel, ref.spec)
+            if verdict == "unresolved":
+                unresolved.append(f"{rel}:{ref.line} `{ref.spec}`")
+            elif verdict == "local" and target != rel and not TEST_FILE.search(target):
+                edges.append(Edge(rel, ref.line, target, ref.names, edge_kind(ref, target)))
+
+    zones = {rel: modules.zone(rel) for rel in masked}
+    pairs: Dict[Tuple[str, str], List[Edge]] = defaultdict(list)
+    shared_up: List[Edge] = []
+    upward: List[Edge] = []
+    fan_out: Dict[str, Set[str]] = defaultdict(set)
+    file_graph: Dict[str, Set[str]] = defaultdict(set)
+    for e in edges:
+        a, b = zones[e.source], zones.get(e.target) or modules.zone(e.target)
+        if b.startswith("feature:"):
+            fan_out[e.source].add(b)
+        if e.kind != "type":
+            file_graph[e.source].add(e.target)
+        if a == b:
+            continue
+        if a.startswith("feature:") and b.startswith("feature:"):
+            pairs[(a[8:], b[8:])].append(e)
+        elif a == "shared" and (b.startswith("feature:") or b in ("pages", "routes")):
+            shared_up.append(e)
+        elif (a.startswith("feature:") and b in ("pages", "routes")) or (a == "pages" and b == "routes"):
+            upward.append(e)
+
+    def show(edge: Edge) -> Dict[str, Any]:
+        return {"at": f"{edge.source}:{edge.line}", "target": edge.target, "names": list(edge.names), "kind": edge.kind}
+
+    runtime_graph: Dict[str, Set[str]] = defaultdict(set)
+    for (a, b), items in pairs.items():
+        if any(e.kind == "runtime" for e in items):
+            runtime_graph[a].add(b)
+    mutual = [{"features": [a, b], "evidence": [{"from": p[0], **show(e)} for p in ((a, b), (b, a))
+                                                for e in pairs[p] if e.kind == "runtime"]}
+              for a in sorted(runtime_graph) for b in sorted(runtime_graph[a]) if a < b and a in runtime_graph.get(b, ())]
+    # Rute dan `pages/` memang bertugas menggabungkan fitur; yang dihitung penggabung di dalam fitur atau shared.
+    composers = [rel for rel in masked if len(fan_out[rel]) >= MANY_FEATURES and zones[rel] not in ("routes", "pages")]
+    # Komponen Svelte dinilai utuh: markup ikut menentukan ukurannya, walau impor hanya dibaca dari `<script>`.
+    counts = {rel: size.get(rel, len(lines[rel])) for rel in masked}
+    large = [{"file": rel, "lines": counts[rel], "features": sorted(z[8:] for z in fan_out[rel])}
+             for rel in sorted(masked, key=lambda r: -counts[r])
+             if counts[rel] >= LARGE_FILE_LINES or rel in composers]
+    scattered: Dict[str, Set[str]] = defaultdict(set)
+    for rel in masked:
+        if zones[rel].startswith("feature:"):
+            parent = Path(rel).parent
+            home = parent.as_posix() if not feature_of(modules.parts(rel)) else ""
+            scattered[zones[rel][8:]].add(home or "(folder fitur)")
+    thin = [{"file": rel, "lines": counts[rel]} for rel in sorted(masked)
+            if is_controller(rel) and counts[rel] <= 80 and not _LOGIC.search(bare[rel])]
+    app_dirs = {Path(rel).parent.as_posix() for rel in everything if re.fullmatch(r"apps/[^/]+/package\.json", rel)}
+    manifest = read_jsonc(app_root / "package.json")
+    root_manifest = read_jsonc(root / "package.json")
+    dependencies = {name for data in (manifest, root_manifest) for field in ("dependencies", "devDependencies")
+                    if isinstance(data.get(field), dict) for name in data[field]}
+    scale, reason = suggest_scale(len(modules.features), len(app_dirs), len(composers), len(masked))
+    return {
+        "status": "MEASURED",
+        "source_root": source_rel,
+        "stack": profile.get("stack") if isinstance(profile.get("stack"), str) else "",
+        "coverage": {"files": len(masked), "test_files_skipped": len(in_scope) - len(files), "imports": imports,
+                     "unresolved": unresolved, "dynamic_imports": dynamic, "unreadable": unreadable},
+        "shape": {"features": modules.features, "apps": sorted(app_dirs), "zones": dict(Counter(
+                      z.split(":", 1)[0] for z in zones.values())),
+                  "composition_layer": any(z == "pages" for z in zones.values()),
+                  "boundary_tools": sorted(t for t in BOUNDARY_TOOLS if t in dependencies)},
+        "scale": {"suggested": scale, "reason": reason},
+        "modules": {
+            "mutual_features": mutual,
+            "feature_cycles": strongly_connected(runtime_graph),
+            "file_cycles": strongly_connected(file_graph),
+            "cross_feature": [{"from": a, "to": b, "count": len(items), "kinds": dict(Counter(e.kind for e in items)),
+                               "evidence": [show(e) for e in sorted(items, key=lambda e: (e.kind != "runtime", e))]}
+                              for (a, b), items in sorted(pairs.items(), key=lambda kv: (-len(kv[1]), kv[0]))],
+            "shared_to_feature": [show(e) for e in shared_up],
+            "upward": [show(e) for e in upward]},
+        "structure": {"scattered_features": [{"feature": f, "places": sorted(p)} for f, p in sorted(scattered.items())
+                                             if len(p) > 1]},
+        "naming": {"outliers": naming_outliers(rel for rel in masked if feature_of(modules.parts(rel))), "indonesian": indonesian_names(bare, prefix)},
+        "responsibility": {"large_or_composing": large},
+        "simplicity": {"thin_controllers": thin, "repeated_functions": repeated_functions(bare),
+                       "duplicate_blocks": duplicate_blocks(lines)},
+    }
+
+
+# --- Keluaran ------------------------------------------------------------------------------------
+
+def format_text(data: Dict[str, Any], limit: int) -> str:
+    cov, shape, mod = data["coverage"], data["shape"], data["modules"]
+    out = [f"STRUCTURE: {data['source_root']} · {cov['files']} berkas ({cov['test_files_skipped']} test dilewati) · "
+           f"{cov['imports']} impor · {len(cov['unresolved'])} tak terselesaikan · "
+           f"{len(cov['dynamic_imports'])} impor dinamis",
+           f"Skala usulan: {data['scale']['suggested']} — {data['scale']['reason']}",
+           f"Fitur ({len(shape['features'])}): {', '.join(shape['features']) or '—'}",
+           f"Lapisan penggabung (pages/views/screens): {'ada' if shape['composition_layer'] else 'tidak ada'} · "
+           f"alat penjaga batas: {', '.join(shape['boundary_tools']) or 'tidak ada'}"]
+
+    def section(title: str, rows: List[str]) -> None:
+        out.append(f"\n## {title} ({len(rows)})")
+        out.extend(f"- {r}" for r in rows[:limit])
+        if len(rows) > limit:
+            out.append(f"- … {len(rows) - limit} lagi (`--limit {len(rows)}` atau `--json`)")
+
+    def link(e: Dict[str, Any]) -> str:
+        return f"`{e['at']}` → `{e['target']}` ({', '.join(e['names'][:4]) or 'side effect'}; {e['kind']})"
+
+    section("Fitur saling impor", [f"{' ↔ '.join(m['features'])}: " + "; ".join(
+        link(next(e for e in m["evidence"] if e["from"] == feature)) for feature in m["features"])
+        for m in mod["mutual_features"]])
+    section("Siklus fitur", [" · ".join(g) for g in mod["feature_cycles"]])
+    section("Siklus berkas", [" · ".join(g[:6]) + (f" · +{len(g) - 6}" if len(g) > 6 else "") for g in mod["file_cycles"]])
+    section("Impor antar fitur", [f"{p['from']} → {p['to']}: {p['count']} "
+                                  f"({', '.join(f'{k} {n}' for k, n in sorted(p['kinds'].items()))}) · "
+                                  f"{link(p['evidence'][0])}" for p in mod["cross_feature"]])
+    section("Shared mengimpor lapisan atas", [link(e) for e in mod["shared_to_feature"]])
+    section("Fitur atau pages mengimpor lapisan atas", [link(e) for e in mod["upward"]])
+    section("Fitur tersebar", [f"{s['feature']}: {', '.join(f'`{p}`' for p in s['places'])}"
+                               for s in data["structure"]["scattered_features"]])
+    section("Nama berkas menyimpang", [f"`{o['file']}` — {o['reason']}" for o in data["naming"]["outliers"]])
+    section("Nama berbahasa Indonesia", [
+        f"`{w['word']}` → {'/'.join(w['english'])}: {w['count']} tempat, mis. `{w['places'][0]}` "
+        f"({', '.join(w['names'][:3])})" + (f" · KONSEP GANDA dengan `{', '.join(w['also_named'])}`" if w["also_named"] else "")
+        for w in data["naming"]["indonesian"]])
+    section("Berkas besar atau penggabung", [f"`{f['file']}` — {f['lines']} baris kode · {len(f['features'])} fitur"
+                                             + (f" ({', '.join(f['features'])})" if f["features"] else "")
+                                             for f in data["responsibility"]["large_or_composing"]])
+    simple = data["simplicity"]
+    section("Controller tanpa logika", [f"`{t['file']}` — {t['lines']} baris kode" for t in simple["thin_controllers"]])
+    section("Fungsi bernama sama di ≥ 3 berkas", [f"`{r['name']}`: {', '.join(f'`{p}`' for p in r['files'][:5])}"
+                                                  for r in simple["repeated_functions"]])
+    section("Blok kode berulang di ≥ 3 berkas", [", ".join(f"`{p}`" for p in b["files"][:5])
+                                                 + (f" +{len(b['files']) - 5}" if len(b["files"]) > 5 else "")
+                                                 for b in simple["duplicate_blocks"]])
+    section("Impor tak terselesaikan", cov["unresolved"])
+    if cov["unreadable"]:
+        section("Berkas bukan UTF-8", cov["unreadable"])
+    out.append("\nSeluruh baris di atas adalah kandidat; buka kodenya sebelum menjadikannya temuan.")
+    return "\n".join(out)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Pengukur struktur repo frontend (kandidat, bukan temuan)")
+    parser.add_argument("--path", default="", help="source root yang diukur, relatif root repo")
+    parser.add_argument("--limit", type=int, default=15, help="baris per daftar pada keluaran teks")
+    parser.add_argument("--root", default=None)
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args()
+    root = (Path(args.root) if args.root else find_repo_root()).resolve()
+    problem = "" if is_git_repo(root) else f"`{root}` bukan repo git"
+    if not problem:
+        try:
+            data = measure(root, args.path)
+        except ValueError as exc:
+            problem = str(exc)
+    if problem:
+        print(json.dumps({"status": "FAIL", "error": problem}, ensure_ascii=False, indent=2) if args.json
+              else f"STRUCTURE: [FAIL] {problem}")
+        return 1
+    print(json.dumps(data, ensure_ascii=False, indent=2) if args.json else format_text(data, max(1, args.limit)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(cli(main))

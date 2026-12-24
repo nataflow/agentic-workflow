@@ -147,6 +147,8 @@ CASES = [
     ("frontend/skills/_common/verify_scope.py", ["--brief", f"{FE_TD}/brief-01.md", "--worktree"], False, None),
     ("frontend/skills/architect/scripts/check_preconditions.py", ["--taskdir", FE_TD, "--json"], True, None),
     ("frontend/skills/architect/scripts/validate_review.py", ["--taskdir", FE_TD, "--json"], True, None),
+    ("frontend/skills/arch-review/scripts/check_preconditions.py", ["--write", "--json"], True, None),
+    ("frontend/skills/arch-review/scripts/measure_structure.py", ["--json"], True, None),
     ("frontend/skills/contract/scripts/check_preconditions.py", ["--taskdir", FE_TD, "--json"], True, None),
     ("frontend/skills/lead/scripts/taskdir_state.py", ["--all", "--json"], True, None),
     ("frontend/skills/plan/scripts/check_preconditions.py", ["--taskdir", FE_TD, "--mode", "CONTRACT", "--json"], True, None),

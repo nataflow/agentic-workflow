@@ -14,7 +14,7 @@ Rumah kanonik Phase 3–7 `frontend:lead`: lane, sections, slug & taskdir, peta 
 | `REFACTOR_ARCH` | restrukturisasi layer | `task` → `contract` |
 | `HOTFIX_MINOR` | bugfix/teks lokal, 1 berkas, tanpa DTO/alur/state baru | `task` → `plan` (MINOR) |
 | `EXPLORE_FACT` | pertanyaan faktual letak simbol/struktur | dispatch `code-explorer`, jawab, selesai — tanpa taskdir; profil absen tidak menahannya (explorer menyisir dari root dan mencatatnya di `### Caveats`) |
-| `REVIEW_AUDIT` | penilaian kode di luar rantai aktif | `frontend:review` — tanpa taskdir; butuh profil (`## Review checklist` adapter `stack`), jadi profil absen → `PROFILE` dulu |
+| `REVIEW_AUDIT` | penilaian kode di luar rantai aktif | kode (diff, satu fitur, taskdir tuntas) → `frontend:review`; struktur repo (batas antar fitur, folder, penamaan, SRP/KISS/DRY) → `frontend:arch-review`. Tanpa taskdir; butuh profil (`## Review checklist` adapter `stack`), jadi profil absen → `PROFILE` dulu |
 
 Sumber masalah atau letak simbol belum pasti → dispatch `code-explorer` lebih dulu, lalu putuskan lane dari pointer `file:baris`-nya. Rincian per lane di `references/lane-routing-matrix.md`.
 

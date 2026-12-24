@@ -1,6 +1,6 @@
 # Alur Plugin `frontend`
 
-> Plugin `frontend` (v0.19.0, `src/plugins/frontend/.claude-plugin/plugin.json`) menangani kerja frontend di beberapa stack: React + Vite SPA, React Native/Expo, SvelteKit, Svelte + Vite, dan Next.js (App Router). Isinya sebelas skill dan lima subagent yang membawa permintaan kerja lewat rantai dokumen: akar `TASK.md` → `FLOW.md`/`UI.md` → `CONTRACT.md` → brief → eksekusi → `REVIEW.md` → `REPORT.md`. Tiap gate dikunci persetujuan user yang dimateraikan skrip `chain.py` sebagai kejadian `## Riwayat Rantai` di `TASK.md`, dan tiap hal yang dapat dicek mesin divonis validator, bukan diingat model. Dokumen taskdir (`frontenddev/docs/`) diabaikan git dan tidak pernah di-commit (Langkah 24). Yang di-commit hanya kode, laporan audit `frontenddev/reviews/`, dan profil, sedangkan cermin nataflow menjadi satu-satunya salinan dokumen taskdir di luar mesin kerja. Plugin ini dipakai di repo frontend yang terdeteksi hook `SessionStart`. Pintu masuknya selalu `/frontend:lead`; pengecualiannya hanya `frontend:ticket` (Langkah 43), yang mencatat tiket teknis kecil untuk dikerjakan nanti. Hanya `lead`, `profile`, `review`, dan `ticket` yang muncul di menu `/`. Tujuh skill lainnya `user-invocable: false` dan dipanggil model lewat tool Skill (`README.md` § Eleven Skills).
+> Plugin `frontend` (v0.25.0, `src/plugins/frontend/.claude-plugin/plugin.json`) menangani kerja frontend di beberapa stack: React + Vite SPA, React Native/Expo, SvelteKit, Svelte + Vite, dan Next.js (App Router). Isinya dua belas skill dan lima subagent yang membawa permintaan kerja lewat rantai dokumen: akar `TASK.md` → `FLOW.md`/`UI.md` → `CONTRACT.md` → brief → eksekusi → `REVIEW.md` → `REPORT.md`. Tiap gate dikunci persetujuan user yang dimateraikan skrip `chain.py` sebagai kejadian `## Riwayat Rantai` di `TASK.md`, dan tiap hal yang dapat dicek mesin divonis validator, bukan diingat model. Dokumen taskdir (`frontenddev/docs/`) diabaikan git dan tidak pernah di-commit (Langkah 24). Yang di-commit hanya kode, laporan audit `frontenddev/reviews/`, dan profil, sedangkan cermin nataflow menjadi satu-satunya salinan dokumen taskdir di luar mesin kerja. Plugin ini dipakai di repo frontend yang terdeteksi hook `SessionStart`. Pintu masuknya selalu `/frontend:lead`; pengecualiannya hanya `frontend:ticket` (Langkah 43), yang mencatat tiket teknis kecil untuk dikerjakan nanti. Hanya `lead`, `profile`, `review`, `arch-review`, dan `ticket` yang muncul di menu `/`. Tujuh skill lainnya `user-invocable: false` dan dipanggil model lewat tool Skill (`README.md` § Twelve Skills).
 
 ## Peta Komponen
 
@@ -16,6 +16,7 @@
 | `frontend:architect` | skill | Menjalankan brief satu per satu, verifikasi penutup, dan satu review independen | `skills/architect/SKILL.md` |
 | `frontend:report` | skill | Menulis `REPORT.md`, penanda taskdir tuntas | `skills/report/SKILL.md` |
 | `frontend:review` | skill (menu `/`) | Review ad-hoc di luar rantai aktif (lane `REVIEW_AUDIT`) | `skills/review/SKILL.md` |
+| `frontend:arch-review` | skill (menu `/`) | Audit struktur seluruh repo: batas modul, skala, penamaan, SRP/DIP, KISS/DRY (lane `REVIEW_AUDIT`, 45) | `skills/arch-review/SKILL.md` |
 | `frontend:ticket` | skill (menu `/`, bebas gerbang) | Tiket teknis cepat berbukti `path:baris` di `frontenddev/tickets/`, lokal tanpa commit, dicerminkan ke nataflow (43) | `skills/ticket/SKILL.md` |
 | `code-explorer` | agent (sonnet) | Penelusur kode read-only. Mengembalikan bukti `file:baris` | `agents/code-explorer.md` |
 | `contract-reviewer` | agent (sonnet) | Penilai `CONTRACT.md` read-only | `agents/contract-reviewer.md` |
@@ -43,6 +44,7 @@
 | `validate_review.py` | script | Validator `REVIEW.md`. Verdict diturunkan mekanis | `skills/architect/scripts/validate_review.py` |
 | `validate_report.py` | script | Validator `REPORT.md` | `skills/report/scripts/validate_report.py` |
 | `validate_audit.py` | script | Validator berkas audit `frontenddev/reviews/` | `skills/review/scripts/validate_audit.py` |
+| `measure_structure.py` | script | Pengukur graf impor, siklus, penggabung, nama, dan duplikasi. Menghasilkan kandidat, bukan temuan | `skills/arch-review/scripts/measure_structure.py` |
 | `migrate_profile.py` | script | Memindahkan profil frontend dari lokasi lama `.claude/profile/` | `skills/profile/scripts/migrate_profile.py` |
 | `docs_git.py` | script | Penanda ignore `frontenddev/docs/.gitignore`, status, dan migrasi sekali jalan dokumen taskdir yang masih ter-track. Salinan identik dengan `backend` | `skills/_common/docs_git.py` |
 | Stack adapter | referensi | `react-vite`, `react-native`, `sveltekit`, `svelte-vite`, `nextjs`, masing-masing dengan tujuh seksi tetap. Kontraknya di `_CONTRACT.md` | `skills/profile/stacks/*.md` |
@@ -74,7 +76,7 @@ flowchart TD
     PDIR -.->|"lanjutkan rute tertunda"| LEAD
     LANE -->|"EXPLORE_FACT"| EXP["code-explorer"]
     EXP --> ANS["Jawaban langsung, tanpa taskdir"]
-    LANE -->|"REVIEW_AUDIT"| REV["frontend:review"]
+    LANE -->|"REVIEW_AUDIT"| REV["frontend:review atau arch-review"]
     REV --> REVOUT["chat atau frontenddev/reviews/*.md"]
     REVOUT -.->|"finding_source"| LEAD
 
@@ -200,7 +202,7 @@ flowchart TD
     B -->|"kerja baru"| C["Phase 3: lane"]
     C -->|"PROFILE"| P["frontend:profile lalu kembali ke lead"]
     C -->|"EXPLORE_FACT"| X2["code-explorer lalu jawab"]
-    C -->|"REVIEW_AUDIT"| RV["frontend:review"]
+    C -->|"REVIEW_AUDIT"| RV["frontend:review atau arch-review"]
     C -->|"lane berakar"| D["Phase 4: sections"]
     D --> E["Phase 5: slug dan taskdir + .explore/"]
     E --> F["Phase 6: peta gate dan pemilik"]
@@ -319,7 +321,7 @@ flowchart TD
   2. **Penelusuran kode.** Periksa HTTP client bersama, query key factory, dan adopsi View-Model/Controller. Kuota 2 pencarian dan 2 read (≤50 baris). Lewat dari itu, dispatch explorer.
   3. **Kontrak data dan sapuan dua arah.** Tulis endpoint dan DTO. Sapuan maju memastikan tiap field response punya jalur ke `*UI`. Sapuan mundur memastikan tiap `DD`/kebutuhan UI terakomodasi. Tetapkan juga strategi cache dan invalidasi.
   4. **Layer shape 5-tier.** DTO → Service → API layer → View-Model → Controller → Presentation, dengan penamaan dari adapter.
-  5. **Opsi arsitektur.** Strict 5-Layer, Colocated Controller & View-Model, atau Shared Service/Store yang sudah ada. User memilih lewat `AskUserQuestion`.
+  5. **Opsi arsitektur.** Strict 5-Layer, Colocated Controller & View-Model, Tanpa Controller untuk layar sederhana, atau Shared Service/Store yang sudah ada. User memilih lewat `AskUserQuestion`.
   6. **Draft dan review.** Tulis `CONTRACT.md` `DRAFT`. Tiap AC punya kolom *Sumber* berisi `SC`/`DD`/`ST`. Jalankan `validate_doc.py --kind contract` (keterlacakan dua arah), `review_round.py open`, dispatch `contract-reviewer`, lalu `review_round.py record`.
   7. **Catat dan approval.** `chain.py draft --row CONTRACT` mencatat draft beserta field `review` ronde terakhir, dan hanya lolos bila ronde itu PASS atas konten yang sama. Sajikan ringkasan gerbang 3–4 kalimat beserta path `CONTRACT.md` (bukan tabel DTO, Files Touched, dan AC), lalu tanyakan ke user dan jalankan `chain.py approve --row CONTRACT`.
 - **Subagent yang didispatch**:
@@ -528,6 +530,21 @@ flowchart TD
 - **Gerbang & commit**: commit `docs(review): audit <slug>`, hanya kalau `write`.
 - **Lanjut ke**: temuan P1/P2 diajukan lewat `frontend:lead` dengan `finding_source <path>`, yang membuka taskdir perbaikan baru.
 
+### `frontend:arch-review`
+
+- **Pemicu / kapan dipakai**: lane `REVIEW_AUDIT` atau `/frontend:arch-review` (Langkah 45). Menilai bentuk repo, bukan baris kode: `review` menilai diff, satu path, atau taskdir tuntas.
+- **Prasyarat**: `check_preconditions.py [--path] [--scale] [--write]` harus PASS. Path wajib direktori di dalam repo; tree bersih hanya dituntut `--write`.
+- **Langkah**:
+  1. Baca profil, lalu standar `contract/references/layer-patterns.md` bagian 4 (skala, batas modul) dan 5 (penamaan).
+  2. Jalankan `measure_structure.py`. Keluarannya kandidat; impor tak terselesaikan di atas 5% membuat graf tidak lengkap dan wajib disebut.
+  3. Konfirmasi skala (`small`/`medium`/`large`) lewat `AskUserQuestion` bila parameternya kosong.
+  4. Buka kode kandidat (maksimal 20 berkas), lalu nilai lima dimensi (`references/structure-dimensions.md`). Ketetapan profil menang atas standar.
+  5. Triase: P1 hanya pelanggaran `invariants.md`; siklus, SRP/DIP, duplikasi aturan, dan konsep bernama ganda P2; penamaan P3. Tiap temuan menyebut biayanya.
+  6. Laporkan lewat chat, atau dengan `write: true` tulis `frontenddev/reviews/<YYMMDDhhmm>-arch-<slug>.md`, jalankan `validate_audit.py`, lalu commit.
+- **Subagent yang didispatch**: tidak ada.
+- **Gerbang & commit**: commit `docs(review): audit arch-<slug>`, hanya kalau `write`.
+- **Lanjut ke**: temuan diajukan lewat `frontend:lead` dengan `finding_source <path>`, biasanya lane `REFACTOR_ARCH`.
+
 ### `frontend:ticket`
 
 - **Pemicu / kapan dipakai**: user meminta tiket teknis frontend yang kecil dan sudah jelas untuk dikerjakan nanti ("buatkan tiket …", `/frontend:ticket`). Gate SessionStart melewatkannya langsung ke skill ini; mengerjakan tiketnya tetap lewat `frontend:lead`.
@@ -614,7 +631,7 @@ frontenddev/
                      (baris .gitignore akar frontenddev/docs/**/.explore/ kini lapis cadangan)
   tickets/                        diabaikan git (.gitignore * tulisan ticket.py new, 43)
     <YYMMDDhhmm>-<slug>/TICKET.md  tiket cepat frontend:ticket: DRAFT → READY (bersegel) | CANCELLED
-  reviews/<YYMMDDhhmm>-<slug>.md  temuan review ad-hoc → calon finding_source (ter-commit)
+  reviews/<YYMMDDhhmm>-<slug>.md  temuan review ad-hoc atau arch-review → calon finding_source (ter-commit)
 ```
 
 Setiap dokumen membawa `based_on: <sha> (<tanggal>)` dan `stack: <stack-id>`. Brief yang lahir untuk satu stack tidak dieksekusi di profil stack lain: ingest `architect` check 10 menolaknya (`README.md` § Artifacts).
@@ -735,7 +752,7 @@ Plafon (reopen 3 per hop dan 6 per taskdir, eskalasi 2, revisi 2), epoch ronde r
 - **Batas dengan skill lain** (`README.md` § Boundaries With Other Skills):
   - UI dari nol tanpa codebase acuan → `frontend-design`.
   - Bug korektness, keamanan, atau efisiensi pada diff → `/code-review`.
-  - Konvensi repo di luar rantai aktif → `frontend:review`.
+  - Konvensi repo di luar rantai aktif → `frontend:review`; struktur seluruh repo → `frontend:arch-review`.
 
 - **Dari `fullstack:delegate`** (Langkah 44). Tiket `frontend:ticket` mode delegasi (`ticket.py new --kontrak <CONTRACT.md> --induk-ac <n,…>`) membawa salinan kontrak BE+FE di ticketdir beserta `contract_key`, `contract_seal`, `induk_ac`; batas AC 10. `ticket_source` menagih salinannya (`precondition_lib.contract_copy_problem`, identik di backend dan frontend): salinan yang berubah = DRIFT. `lead` Phase 7 tidak menanyakan kesiapan API untuk tiket ini, tiket boleh memikul layar baru, dan `frontend:contract` menyalin endpoint kontrak.
 

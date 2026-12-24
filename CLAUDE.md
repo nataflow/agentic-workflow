@@ -125,6 +125,11 @@ skeletons), `dispatcher/` (prompts used to dispatch subagents), `scripts/`, and 
   `frontenddev/tickets/`, never committed, mirrored as `{"source":"frontenddev","ticket_key":…}`. The last section is
   `## Kebutuhan API` (`tidak ada`/`tersedia`/`menunggu backend`) instead of `## Dampak Kontrak`; `menunggu backend` makes
   `lead` Phase 7 ask whether the API is ready. Accepted as `ticket_source` through `fe_ticket_verdict`.
+  `frontend:arch-review` (step 45) audits repo structure (`review` audits code): `measure_structure.py` measures the import
+  graph, feature cycles, composing files, naming, and duplication as *candidates*, and the skill opens the code before
+  reporting. Its standard (three scales `small`/`medium`/`large`, module boundaries, English identifiers with DTO fields, UI
+  text, and local terms exempt) lives only in `contract/references/layer-patterns.md` sections 4–5, shared with `contract`;
+  the repo profile always wins. Same `REVIEW_AUDIT` lane, same `frontenddev/reviews/` + `validate_audit.py`.
 - **quickdev** — **development stopped (2026-12-23, user decision): no new features; the standalone `skills/planning` replaces it.** Still
   shipped and tested as is. Lightweight for small, early-stage repos: three skills `plan → execute → review`,
   no taskdir, no subagents, no repo profile. `plan` absorbs code tracing and clarification (scale `kecil`/`standar`,

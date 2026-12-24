@@ -1,7 +1,7 @@
 # frontend
 
 Plugin Claude Code untuk kerja frontend lintas-stack — React + Vite SPA, React Native/Expo, SvelteKit,
-Svelte + Vite, dan Next.js (App Router). Sepuluh skill dan lima subagent, dengan tiga aturan yang
+Svelte + Vite, dan Next.js (App Router). Dua belas skill dan lima subagent, dengan tiga aturan yang
 menyetir seluruh bentuknya: **keputusan ditulis ke file**, **repo dibaca sekali, di tempat yang hasilnya
 masih terpakai**, dan **yang dapat divonis mesin divonis skrip, bukan diingat model.**
 
@@ -11,7 +11,7 @@ spesifik-repo hidup di `.claude/profile/frontenddev/`, disiapkan sekali lewat sk
 spesifik-stack hidup di satu adapter `skills/profile/stacks/<stack-id>.md` yang dipilih dari field
 `stack` `index.json` profil itu.
 
-## Eleven Skills
+## Twelve Skills
 
 | Skill | Peran | Menulis | Dikunci oleh |
 |---|---|---|---|
@@ -25,14 +25,15 @@ spesifik-stack hidup di satu adapter `skills/profile/stacks/<stack-id>.md` yang 
 | `frontend:architect` | eksekusi sekuensial, verifikasi penutup, review tunggal | status brief, `REVIEW.md` (ditulis `code-reviewer`) | commit kode unit; `validate_review.py` |
 | `frontend:report` | laporan penutup | `REPORT.md` | `validate_report.py` — penanda tuntas |
 | `frontend:review` | review ad-hoc di luar rantai aktif | chat, atau `frontenddev/reviews/<berkas>.md` | commit bila `--write` |
+| `frontend:arch-review` | audit struktur seluruh repo: batas modul, skala, penamaan, SRP/DIP, KISS/DRY | chat, atau `frontenddev/reviews/<berkas>.md` | commit bila `--write` |
 | `frontend:ticket` | tiket teknis cepat berbukti `path:baris` untuk dikerjakan nanti, di luar gate | `frontenddev/tickets/<YYMMDDhhmm>-<slug>/TICKET.md`, lokal tanpa commit | `ticket.py approve` |
 
-Hanya `lead`, `profile`, `review`, dan `ticket` yang muncul di menu `/`. Tujuh lainnya ber-`user-invocable: false`:
+Hanya `lead`, `profile`, `review`, `arch-review`, dan `ticket` yang muncul di menu `/`. Tujuh lainnya ber-`user-invocable: false`:
 model tetap memanggilnya lewat tool Skill, tetapi mengetik `/frontend:plan` tidak menjalankan apa pun.
 Untuk memulai, melanjutkan, atau memulihkan rantai, termasuk yang terputus di tengah eksekusi, panggil
 `/frontend:lead`, yang merutekan ke gate pemiliknya.
 
-Kesebelasnya jalan **di main loop**. Penelusuran, penilaian dokumen, penulisan kode, dan penilaian diff
+Kedua belasnya jalan **di main loop**. Penelusuran, penilaian dokumen, penulisan kode, dan penilaian diff
 duduk di `agents/*.md` — tiap subagent mandiri, didispatch langsung lewat template prompt di
 `skills/<skill>/dispatcher/`, tanpa skill pembungkus.
 
@@ -73,6 +74,7 @@ terlihat matriks bukti disk.
 permintaan ──► lead ──┬─► profile ─────────────► .claude/profile/frontenddev/
                       ├─► explore ─────────────► jawaban, berhenti
                       ├─► review (ad-hoc) ─────► laporan / frontenddev/reviews/, berhenti
+                      ├─► arch-review ─────────► laporan / frontenddev/reviews/, berhenti
                       │
                       └─► task ──► TASK.md + ## Chain ──► chain.py root
                             │
@@ -157,7 +159,7 @@ Di atasnya tujuh penjaga — enam validator dan satu hook:
 | `architect/scripts/validate_review.py` | `taskdir`/`stack`/`reviewed_at` sah, H1 ber-slug; tiap `SC` dan `AC` `terbukti` wajib berbukti (`path:baris` berkas rantai atau perintah HIJAU; AC `test otomatis` hanya `path:baris` berkas test rantai, sehingga test yang tak pernah dibuat tidak dapat divonis `terbukti`); status 9 dimensi = severity terburuk temuan; `## Summary` dan Done Criteria DITUNDA ikut menurunkan verdict; `--log` mencocokkan verifikasi penutup dengan log mesin dan menagih `baseline_head` leluhur commit `implement unit` pertama (baseline diukur sebelum unit mana pun mendarat); hitungan temuan; `base` = `base_commit` akar `TASK.md`, `head` = `HEAD` yang dinilai (leluhur `HEAD`); **verdict diturunkan**: `BLOCKED` ⇔ P1 / SC belum terbukti / verifikasi merah (`TIMEOUT` atau galat baru > 0; `MERAH` bergalat baru 0 adalah warisan baseline) |
 | `hooks/guard_bash.py` (PreToolUse) | `code-reviewer` read-only atas repo: Bash hanya git baca (`status`, `diff`, `log`, `show`, `rev-parse`, `ls-files`, `merge-base`, `blame`, `symbolic-ref` bentuk baca — pencarian lewat tool Grep), opsi global hanya `--no-pager`, tanpa ekspansi shell, glob sebelum `--`, pipe, atau pengalihan; `ls`; dan `chain.py files` plugin ini; Write hanya `REVIEW.md`; Edit hanya `REVIEW.md` dan berkas temuan `frontenddev/reviews/`. Penulis lain hanya Edit/Write: `code-explorer` hanya laci `.explore/`/`.frontenddev/explore/`, `doc-reviewer` hanya `REVIEW-PLAN.md`, `code-implementor` ditolak di luar repo, di `.git/`, atau pada path ter-ignore, tanpa pengecualian (scope `files_touched`-nya divonis `verify_scope.py` sesudah unit). Fail-closed; main loop tidak dipagar. `validate_review.py --log` menagih tree bersih sesudah reviewer — hanya `REVIEW.md` dan `finding_source` taskdir itu (check `TREE`) |
 | `report/scripts/validate_report.py` | Ringkasan ≥ 5 kata, butir ≥ 3 kata; perubahan berakar berkas rantai; temuan REVIEW `PLANNED`/`DEFERRED` disebut di Catatan; tiap SC `PERLU VERIFIKASI MANUAL` tercatat |
-| `review/scripts/validate_audit.py` | berkas audit `frontenddev/reviews/`: ID `P{n}-{m}` berurutan, hitungan `p1/p2/p3`, `verdict` turunan, `> Status:` ber-enum, jangkar `file:baris`; `--only-status-changed` menolak diff `finding_source` yang menyentuh baris selain `> Status:` |
+| `review/scripts/validate_audit.py` | berkas audit `frontenddev/reviews/` tulisan `review` dan `arch-review`: ID `P{n}-{m}` berurutan, hitungan `p1/p2/p3`, `verdict` turunan, `> Status:` ber-enum, jangkar `file:baris`; `--only-status-changed` menolak diff `finding_source` yang menyentuh baris selain `> Status:` |
 
 Dan dua penjaga keadaan:
 
@@ -326,7 +328,7 @@ dari situ.
 | Unit | `feat(<slug>): implement unit <NN> - <nama>` (kode `files_touched` saja) | `architect` |
 | Review penutup | `docs(<slug>): closing review <verdict>` (hanya bila `finding_source` berubah) | `architect` |
 | Temuan asal `OBSOLETE` | `docs(review): tandai temuan OBSOLETE` | `task` |
-| Audit ad-hoc | `docs(review): audit <slug>` | `review` |
+| Audit ad-hoc | `docs(review): audit <slug>` · `docs(review): audit arch-<slug>` | `review` · `arch-review` |
 | Profil | `docs: init/refresh/migrate frontend profile` · `docs: patch frontend profile (drift +<n>)` | `profile` |
 | Migrasi sekali jalan | `chore: lepas frontenddev/docs dari git` | `docs_git.py migrate` |
 
@@ -379,6 +381,18 @@ plan), `## Navigation recipes` (profile, review), `## Review checklist` (code-re
 `## UI & navigation surface` (ux-design, ui-design), `## Failure signatures` (architect, code-reviewer,
 review). Kontraknya di `skills/profile/stacks/_CONTRACT.md`. Skill memakai nama layer generik — DTO,
 Service, API layer, View-Model, Controller, Presentation — dan adapter menerjemahkannya ke idiom stack.
+
+## Architecture Standard
+
+Standar skala, batas modul, dan penamaan berumah di `skills/contract/references/layer-patterns.md` bagian 4–5, dibaca
+`contract` (saat merancang) dan `arch-review` (saat mengaudit), sehingga audit tidak menyalahkan struktur yang
+dirancang plugin sendiri. Ringkasnya: arah impor `rute → pages → features → shared`; tiga skala (`small`, `medium`,
+`large`) menentukan batas antar modul, sedangkan kompleksitas layar menentukan perlu tidaknya Controller; dan nama di
+kode berbahasa Inggris, dengan field DTO, teks UI, dan istilah lokal sebagai pengecualian. Profil repo selalu menang.
+
+`arch-review` tidak menebak dari ingatan: `measure_structure.py` membaca graf impor, siklus, berkas penggabung, nama
+yang menyimpang, dan kode berulang sebagai kandidat, lalu tiap kandidat dibuka sebelum menjadi temuan. Batasnya:
+impor dibaca dari teks (yang tak terselesaikan didaftar), dan kosakata Indonesianya terbatas.
 
 ## Questions Deliberately Not Asked
 
@@ -487,5 +501,6 @@ berhenti di tiga tempat:
 |---|---|
 | UI dari nol tanpa codebase acuan | `frontend-design` |
 | Bug korektness, keamanan, efisiensi pada diff | `/code-review` |
-| Kesesuaian arsitektur & konvensi repo di luar rantai aktif | `frontend:review` |
+| Kesesuaian kode dengan arsitektur & konvensi repo di luar rantai aktif | `frontend:review` |
+| Struktur seluruh repo: siklus antar fitur, skala, penamaan, SRP/KISS/DRY | `frontend:arch-review` |
 | Backend yang dipanggil kontrak ini | `backend` |

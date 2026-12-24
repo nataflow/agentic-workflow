@@ -14,7 +14,7 @@ Panduan komprehensif penentuan jalur kerja (Lane Routing), resolusi path monorep
 | **REFACTOR_ARCH** | Restrukturisasi layer | sama dengan FAST_FORWARD | sama dengan FAST_FORWARD |
 | **HOTFIX_MINOR** | Bugfix/teks terisolasi, 1 berkas, tanpa DTO/alur/state baru | Akar → Gate Breakdown (tanpa Plan Review) → architect → report | `TASK.md`, `brief-01-*.md`, `report-01.md`, `REVIEW.md`, `REPORT.md` |
 | **EXPLORE_FACT** | Pertanyaan faktual letak simbol/struktur | dispatch `code-explorer` → Bentuk A ke main loop | laporan di laci kerja (tidak di-commit) |
-| **REVIEW_AUDIT** | Penilaian kode di luar rantai aktif | `frontend:review` (diff / path / taskdir tuntas) | chat, atau `frontenddev/reviews/<berkas>.md` bila `--write` |
+| **REVIEW_AUDIT** | Penilaian kode di luar rantai aktif | `frontend:review` (diff / path / taskdir tuntas) atau `frontend:arch-review` (struktur seluruh repo) | chat, atau `frontenddev/reviews/<berkas>.md` bila `--write` |
 
 ---
 
