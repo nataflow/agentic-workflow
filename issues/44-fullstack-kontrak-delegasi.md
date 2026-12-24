@@ -66,7 +66,12 @@ tanpa menunggu repo lain, dan backend tidak perlu PRD untuk permukaan yang sudah
 1. `fullstack:contract`: `kontrak_lib.py`, `contract.py`, skill, templat, `contract-reviewer`.
 2. `fullstack:delegate`: `delegate.py`, mode delegasi `ticket.py` backend/frontend, verifikasi salinan di
    `precondition_lib.py`, prosa B4/1A, frontend Phase 7, cermin nataflow.
-3. Uji lapangan: rantai simulasi di test; uji nyata menunggu fitur berikutnya di root multi-repo.
+3. Uji lapangan: rantai simulasi di test. Uji nyata ditunda atas keputusan user (2026-12-24); fitur yang dipilih:
+   **pencarian task** di root `nataflow/`. Itu berarti query `search` (judul/kode) di `GET /api/v1/tasks`, yang
+   sekarang hanya memfilter `workspace_id`, `project_id`, `pic_id`, `created_by_id`, dan `status`
+   (`backend/internal/features/task/handler.go:199-211`), ditambah kotak cari di daftar task frontend. Jalurnya:
+   `fullstack:ticket` → `fullstack:contract` → `fullstack:delegate`, lalu rantai tiap repo. Prasyarat root sudah lolos
+   (backend `go` dan frontend `sveltekit` berprofil VALID).
 4. `fullstack:ticket`, lalu `fullstack:lead`.
 
 - **F13 — penutupan integrasi.** `delegate.py close` hanya bila tiap tiket turunan READY punya taskdir ber-`REPORT.md`
