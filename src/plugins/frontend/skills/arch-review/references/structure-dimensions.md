@@ -31,7 +31,7 @@ Katalog penilaian `frontend:arch-review`. Tiap dimensi menyebut kandidat yang di
 - Struktur nyata tidak memenuhi yang ditagih skala terpilih (`layer-patterns.md` bagian 4), **dan** akibatnya terlihat di dimensi 1 atau 4. `pages/` yang tidak ada tanpa satu pun layar penggabung bukan temuan.
 - Satu fitur tersebar di beberapa folder tanpa ketetapan profil.
 - Struktur melampaui skalanya: `packages/` untuk satu aplikasi, atau lapisan yang tiap foldernya hanya berisi satu berkas penerus.
-- `medium` ke atas tanpa alat penjaga batas: P3, sebagai saran bersama perbaikan dimensi 1.
+- `medium` ke atas tanpa alat penjaga batas: P3, sebagai saran bersama perbaikan dimensi 1. `tidak terdeteksi` berarti tidak ada di `package.json` maupun konfigurasi lint repo; buka konfigurasi itu dulu, karena aturan dari paket konfigurasi bersama tidak terbaca skrip.
 
 **Bukan temuan**: letak yang ditetapkan `structure.md` (mis. komponen fitur di `src/lib/components/<fitur>/`). Bila letak itu berbiaya nyata, tulis P3 `saran atas keputusan profil`.
 
@@ -62,12 +62,27 @@ Hanya dua prinsip SOLID yang dinilai. OCP, LSP, dan ISP jarang menghasilkan temu
 
 ## 5. Kesederhanaan (`simplicity`)
 
-**Kandidat**: `Controller tanpa logika`, `Fungsi bernama sama di ≥ 3 berkas`, `Blok kode berulang di ≥ 3 berkas`.
+**Kandidat**: `Controller tanpa logika`, `Fungsi bernama sama di ≥ 3 berkas`, `Blok kode berulang di ≥ 3 berkas`, `Pasangan berkas dengan ≥ 25 baris identik`, `Ekspresi keputusan berulang di ≥ 3 berkas`.
 
 - **KISS** — temuan bila lapisan atau abstraksi hanya meneruskan nilai dan tidak ada konsumen yang membutuhkannya. Controller penerus yang diwajibkan profil bukan temuan.
 - **DRY** — temuan bila **aturan** yang sama (rumus, ambang, pemetaan status, format uang) hidup di ≥3 tempat sehingga dapat berbeda diam-diam. Uji dengan satu pertanyaan: bila aturan ini berubah, apakah semua salinan wajib ikut berubah? Tidak → bukan duplikasi.
 
 **Bukan temuan**: kerangka halaman, dialog, atau daftar yang mirip bentuknya tetapi akan berkembang sendiri-sendiri; ditulis P3 hanya bila komponen bersama yang cocok sudah ada di repo.
+
+**Membaca kandidat duplikasi:**
+- *Pasangan berkas*: cari salinan ketiga yang sudah berbeda (berkas berperan sama di fitur lain). Perbedaannya sering perbaikan yang tidak ikut disalin, dan itulah temuannya. Dua salinan tanpa yang ketiga tidak memenuhi ambang DRY, kecuali perbedaannya sudah menjadi cacat.
+- *Ekspresi keputusan*: hitung juga varian yang mirip tetapi tidak sama; varian yang berbeda hasil untuk masukan yang sama adalah bukti terkuat.
+
+**Sapuan di luar skrip** — satu pencarian per aturan, dibatasi `source_root` tanpa test. Yang dicari adalah tempat aturan itu diputuskan, bukan dipanggil:
+
+| Aturan | Petunjuk pencarian |
+|---|---|
+| galat → pesan pengguna | `instanceof Error`, `.message`, konstanta pesan cadangan |
+| paginasi, urutan, dan filter daftar | `page`, `size`, batas halaman, reset ke halaman 1 |
+| format uang, bilangan, dan tanggal | `Intl.`, `toLocale`, `toFixed`, library tanggal |
+| pemetaan status → label atau warna | nama status domain di dalam objek pemetaan atau ternary |
+| ambang dan batas | konstanta `MAX_`, `MIN_`, `DEFAULT_`, dan angka yang sama di beberapa berkas |
+| izin dan peran | nama peran atau izin di dalam syarat |
 
 KISS dan DRY dapat bertentangan. Bila menggabungkan menuntut parameter `mode` atau cabang per pemanggil, duplikasi lebih murah.
 

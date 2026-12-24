@@ -1,6 +1,6 @@
 # Alur Plugin `frontend`
 
-> Plugin `frontend` (v0.25.0, `src/plugins/frontend/.claude-plugin/plugin.json`) menangani kerja frontend di beberapa stack: React + Vite SPA, React Native/Expo, SvelteKit, Svelte + Vite, dan Next.js (App Router). Isinya dua belas skill dan lima subagent yang membawa permintaan kerja lewat rantai dokumen: akar `TASK.md` → `FLOW.md`/`UI.md` → `CONTRACT.md` → brief → eksekusi → `REVIEW.md` → `REPORT.md`. Tiap gate dikunci persetujuan user yang dimateraikan skrip `chain.py` sebagai kejadian `## Riwayat Rantai` di `TASK.md`, dan tiap hal yang dapat dicek mesin divonis validator, bukan diingat model. Dokumen taskdir (`frontenddev/docs/`) diabaikan git dan tidak pernah di-commit (Langkah 24). Yang di-commit hanya kode, laporan audit `frontenddev/reviews/`, dan profil, sedangkan cermin nataflow menjadi satu-satunya salinan dokumen taskdir di luar mesin kerja. Plugin ini dipakai di repo frontend yang terdeteksi hook `SessionStart`. Pintu masuknya selalu `/frontend:lead`; pengecualiannya hanya `frontend:ticket` (Langkah 43), yang mencatat tiket teknis kecil untuk dikerjakan nanti. Hanya `lead`, `profile`, `review`, `arch-review`, dan `ticket` yang muncul di menu `/`. Tujuh skill lainnya `user-invocable: false` dan dipanggil model lewat tool Skill (`README.md` § Twelve Skills).
+> Plugin `frontend` (v0.26.0, `src/plugins/frontend/.claude-plugin/plugin.json`) menangani kerja frontend di beberapa stack: React + Vite SPA, React Native/Expo, SvelteKit, Svelte + Vite, dan Next.js (App Router). Isinya dua belas skill dan lima subagent yang membawa permintaan kerja lewat rantai dokumen: akar `TASK.md` → `FLOW.md`/`UI.md` → `CONTRACT.md` → brief → eksekusi → `REVIEW.md` → `REPORT.md`. Tiap gate dikunci persetujuan user yang dimateraikan skrip `chain.py` sebagai kejadian `## Riwayat Rantai` di `TASK.md`, dan tiap hal yang dapat dicek mesin divonis validator, bukan diingat model. Dokumen taskdir (`frontenddev/docs/`) diabaikan git dan tidak pernah di-commit (Langkah 24). Yang di-commit hanya kode, laporan audit `frontenddev/reviews/`, dan profil, sedangkan cermin nataflow menjadi satu-satunya salinan dokumen taskdir di luar mesin kerja. Plugin ini dipakai di repo frontend yang terdeteksi hook `SessionStart`. Pintu masuknya selalu `/frontend:lead`; pengecualiannya hanya `frontend:ticket` (Langkah 43), yang mencatat tiket teknis kecil untuk dikerjakan nanti. Hanya `lead`, `profile`, `review`, `arch-review`, dan `ticket` yang muncul di menu `/`. Tujuh skill lainnya `user-invocable: false` dan dipanggil model lewat tool Skill (`README.md` § Twelve Skills).
 
 ## Peta Komponen
 
@@ -44,7 +44,7 @@
 | `validate_review.py` | script | Validator `REVIEW.md`. Verdict diturunkan mekanis | `skills/architect/scripts/validate_review.py` |
 | `validate_report.py` | script | Validator `REPORT.md` | `skills/report/scripts/validate_report.py` |
 | `validate_audit.py` | script | Validator berkas audit `frontenddev/reviews/` | `skills/review/scripts/validate_audit.py` |
-| `measure_structure.py` | script | Pengukur graf impor, siklus, penggabung, nama, dan duplikasi. Menghasilkan kandidat, bukan temuan | `skills/arch-review/scripts/measure_structure.py` |
+| `measure_structure.py` | script | Pengukur graf impor, siklus, penggabung, nama, duplikasi (blok, pasangan berkas, ekspresi keputusan), penjaga batas, dan profil basi. Menghasilkan kandidat, bukan temuan | `skills/arch-review/scripts/measure_structure.py` |
 | `migrate_profile.py` | script | Memindahkan profil frontend dari lokasi lama `.claude/profile/` | `skills/profile/scripts/migrate_profile.py` |
 | `docs_git.py` | script | Penanda ignore `frontenddev/docs/.gitignore`, status, dan migrasi sekali jalan dokumen taskdir yang masih ter-track. Salinan identik dengan `backend` | `skills/_common/docs_git.py` |
 | Stack adapter | referensi | `react-vite`, `react-native`, `sveltekit`, `svelte-vite`, `nextjs`, masing-masing dengan tujuh seksi tetap. Kontraknya di `_CONTRACT.md` | `skills/profile/stacks/*.md` |
@@ -536,13 +536,13 @@ flowchart TD
 - **Prasyarat**: `check_preconditions.py [--path] [--scale] [--write]` harus PASS. Path wajib direktori di dalam repo; tree bersih hanya dituntut `--write`.
 - **Langkah**:
   1. Baca profil, lalu standar `contract/references/layer-patterns.md` bagian 4 (skala, batas modul) dan 5 (penamaan).
-  2. Jalankan `measure_structure.py`. Keluarannya kandidat; impor tak terselesaikan di atas 5% membuat graf tidak lengkap dan wajib disebut.
-  3. Konfirmasi skala (`small`/`medium`/`large`) lewat `AskUserQuestion` bila parameternya kosong.
-  4. Buka kode kandidat (maksimal 20 berkas), lalu nilai lima dimensi (`references/structure-dimensions.md`). Ketetapan profil menang atas standar.
+  2. Jalankan `measure_structure.py`. Keluarannya kandidat; impor tak terselesaikan di atas 5% membuat graf tidak lengkap dan wajib disebut. Baris `PROFIL BASI` (fitur belum tercatat, bukti menunjuk berkas hilang) disampaikan beserta saran `frontend:profile` REFRESH, tanpa menghentikan audit (Langkah 46).
+  3. Konfirmasi skala (`small`/`medium`/`large`) dan penerbitan laporan dalam satu `AskUserQuestion`, masing-masing hanya bila parameternya kosong.
+  4. Buka kode kandidat (maksimal 20 berkas), lalu nilai lima dimensi (`references/structure-dimensions.md`). Ketetapan profil menang atas standar. Lalu satu sapuan aturan di luar daftar skrip (galat, paginasi, format, status, ambang, izin).
   5. Triase: P1 hanya pelanggaran `invariants.md`; siklus, SRP/DIP, duplikasi aturan, dan konsep bernama ganda P2; penamaan P3. Tiap temuan menyebut biayanya.
-  6. Laporkan lewat chat, atau dengan `write: true` tulis `frontenddev/reviews/<YYMMDDhhmm>-arch-<slug>.md`, jalankan `validate_audit.py`, lalu commit.
+  6. Laporkan lewat chat, atau bila diterbitkan tulis `frontenddev/reviews/<YYMMDDhhmm>-arch-<slug>.md`, jalankan `validate_audit.py`, lalu commit. Kandidat yang gugur ikut dicatat.
 - **Subagent yang didispatch**: tidak ada.
-- **Gerbang & commit**: commit `docs(review): audit arch-<slug>`, hanya kalau `write`.
+- **Gerbang & commit**: commit `docs(review): audit arch-<slug>`, hanya kalau diterbitkan.
 - **Lanjut ke**: temuan diajukan lewat `frontend:lead` dengan `finding_source <path>`, biasanya lane `REFACTOR_ARCH`.
 
 ### `frontend:ticket`

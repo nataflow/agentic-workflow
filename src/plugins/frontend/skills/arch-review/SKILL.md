@@ -21,7 +21,7 @@ description: Gunakan ketika struktur repo frontend secara keseluruhan perlu diau
 - `path` — string — default `source_root` profil — source root yang diukur; monorepo diukur per aplikasi (`apps/web/src`).
 - `scale` — string — default `""` — `small` | `medium` | `large`; kosong → diusulkan skrip dan dikonfirmasi user.
 - `dimensions` — list — default semua — `modules`, `structure`, `naming`, `responsibility`, `simplicity`.
-- `write` — boolean — default `false` — terbitkan temuan ke `frontenddev/reviews/` agar dapat menjadi `finding_source`.
+- `write` — boolean — default `""` — `true`: terbitkan temuan ke `frontenddev/reviews/` agar dapat menjadi `finding_source`; `false`: chat saja; kosong → ditanyakan bersama skala (Phase 1).
 
 ## Workflow
 
@@ -29,17 +29,22 @@ description: Gunakan ketika struktur repo frontend secara keseluruhan perlu diau
 
 1. Baca profil: `structure.md`, `layer-adoption.md`, `invariants.md`, `drift.md`. Lalu `../contract/references/layer-patterns.md` bagian 4 (skala dan batas modul) dan 5 (penamaan), serta `## Layer taxonomy` adapter `stack`.
 2. Jalankan `python3 ${CLAUDE_PLUGIN_ROOT}/skills/arch-review/scripts/measure_structure.py [--path <path>]`. Daftar yang terpotong `… n lagi` dibuka dengan `--limit` sebelum dimensinya dinilai.
-3. Baca baris cakupannya lebih dulu. Impor tak terselesaikan di atas 5% → grafnya tidak lengkap: sebut di laporan dan jangan menyimpulkan "tidak ada siklus".
+3. Baris `PROFIL BASI` muncul → acuan "profil menang" tidak lagi lengkap. Sebutkan isinya sebelum pertanyaan Phase 1 dan di laporan, sarankan `frontend:profile` REFRESH, lalu lanjutkan audit; fitur yang belum tercatat dinilai dari kodenya.
+4. Baca baris cakupannya lebih dulu. Impor tak terselesaikan di atas 5% → grafnya tidak lengkap: sebut di laporan dan jangan menyimpulkan "tidak ada siklus".
 
-### Phase 1 — Skala
+### Phase 1 — Skala & Penerbitan
 
 `scale` kosong → sajikan usulan skrip beserta alasannya lewat `AskUserQuestion` (opsi: usulan itu, dan skala di atas atau di bawahnya). Standar yang ditagih mengikuti skala terpilih; `pages/` atau API publik domain tidak ditagih di `small`.
+
+`write` kosong → tanyakan dalam panggilan `AskUserQuestion` yang sama: terbitkan laporan ke `frontenddev/reviews/` (ter-commit, dapat menjadi `finding_source`) atau chat saja. `scale` sudah diisi dan `write` kosong → pertanyaan ini diajukan sendiri. User memilih terbit → jalankan ulang `check_preconditions.py [--path <path>] --scale <scale> --write` sebelum Phase 2; `FAIL` → sebut sebabnya dan lanjut sebagai laporan chat.
 
 ### Phase 2 — Lima Dimensi
 
 Nilai tiap kandidat terhadap `references/structure-dimensions.md`: 1 Batas Modul · 2 Struktur & Skala · 3 Penamaan · 4 Tanggung Jawab · 5 Kesederhanaan.
 
 - Buka kode kandidat (read ber-offset, ≤60 baris per kandidat, maksimal 20 berkas) sebelum memutuskan. Kandidat di atas batas itu dinilai dari yang berdampak terbesar; jumlah yang belum dibuka disebut di laporan.
+- **Sapuan di luar skrip** [REQUIRED]: nol kandidat bukan bukti nol duplikasi. Jalankan daftar pencarian `references/structure-dimensions.md` bagian 5 sekali, dan sebut di laporan aturan yang dicari. Temuannya tunduk pada syarat yang sama: kode dibuka, biaya disebut.
+- Kandidat yang gugur dicatat beserta alasannya untuk Phase 4; satu alasan boleh menggugurkan sekelompok kandidat.
 - Kandidat yang sudah tercatat di `drift.md` disebut `sudah tercatat di drift.md`, tidak dilaporkan sebagai temuan baru.
 - Gejala dengan satu penyebab digabung menjadi satu temuan (mis. empat pasang fitur yang saling impor karena satu pembuat URL).
 
@@ -49,24 +54,25 @@ Severity menurut tabel `references/structure-dimensions.md` bagian 6. Verdict: `
 
 ### Phase 4 — Laporan
 
-- Tanpa `write`: sajikan di chat — skala, tabel lima dimensi, temuan, dan urutan perbaikan.
-- `write: true`: tulis `frontenddev/reviews/<YYMMDDhhmm>-arch-<slug>.md` persis `templates/arch-template.md`, lalu `python3 ${CLAUDE_PLUGIN_ROOT}/skills/review/scripts/validate_audit.py --path <berkas>` sampai `PASS`, `git add <berkas>`, commit `docs(review): audit arch-<slug>`, lalu prosedur `lead/references/nataflow-sync.md` (`--repo-docs review`).
+- Chat saja: skala, tabel lima dimensi, temuan, kandidat yang gugur, dan urutan perbaikan.
+- Terbit (`write: true` atau pilihan user di Phase 1): tulis `frontenddev/reviews/<YYMMDDhhmm>-arch-<slug>.md` persis `templates/arch-template.md`, lalu `python3 ${CLAUDE_PLUGIN_ROOT}/skills/review/scripts/validate_audit.py --path <berkas>` sampai `PASS`, `git add <berkas>`, commit `docs(review): audit arch-<slug>`, lalu prosedur `lead/references/nataflow-sync.md` (`--repo-docs review`).
 
 ## Guardrails
 
-- **READ-ONLY**: satu-satunya berkas yang boleh ditulis adalah `frontenddev/reviews/<berkas>` pada `write: true`.
+- **READ-ONLY**: satu-satunya berkas yang boleh ditulis adalah `frontenddev/reviews/<berkas>` pada laporan yang diterbitkan.
 - **UKURAN BUKAN PELANGGARAN**: berkas 600 baris dengan satu alasan berubah bukan temuan SRP; berkas 80 baris dengan tiga alasan berubah adalah temuan.
 - **DRY ATURAN, BUKAN BENTUK**: kode yang mirip tetapi berubah karena alasan berbeda tidak digabung.
 - **ONE ADAPTER**: penamaan dan letak layer dari adapter `stack` profil; dilarang menghakimi repo Svelte dengan pola hook React.
 - **RATIONALIZATION PREVENTION**:
   - "Skripnya sudah menandai, langsung saya laporkan" — kandidat tanpa kode yang dibuka adalah tebakan.
+  - "Skrip tidak menemukan duplikasi, jadi dimensi 5 PASS" — skrip hanya melihat teks yang sama; aturan yang salinannya sudah berbeda dicari lewat sapuan.
   - "Repo ini seharusnya memakai struktur standar" — profil mencatat keputusan tim; standar hanya mengisi yang belum diputuskan.
   - "Sekalian saya pindahkan berkasnya" — pemindahan mengubah impor di banyak tempat; itu kerja baru lewat `frontend:lead`.
   - "Tambah abstraksi supaya lebih SOLID" — lapisan tanpa kebutuhan nyata adalah temuan KISS, bukan perbaikan.
 
 ## Output [REQUIRED]
 
-Tutup satu baris: `ARCH-REVIEW (<path> · <scale>) — <PASS | WARNING | BLOCKED> · <x> P1, <y> P2, <z> P3 · <chat | frontenddev/reviews/<berkas> @ <sha> · nataflow <segmen>>`. Temuan P1/P2 pada `write: true` disertai kalimat: `Perbaikan diajukan lewat frontend:lead dengan finding_source <path>.` Tanpa `write`, sebut bahwa laporan perlu diterbitkan (`write: true`) sebelum dapat menjadi `finding_source`.
+Tutup satu baris: `ARCH-REVIEW (<path> · <scale>) — <PASS | WARNING | BLOCKED> · <x> P1, <y> P2, <z> P3 · <chat | frontenddev/reviews/<berkas> @ <sha> · nataflow <segmen>>`. Temuan P1/P2 pada laporan yang diterbitkan disertai kalimat: `Perbaikan diajukan lewat frontend:lead dengan finding_source <path>.` Laporan chat menyebut bahwa ia perlu diterbitkan (`write: true`) sebelum dapat menjadi `finding_source`.
 
 ## Failure path
 

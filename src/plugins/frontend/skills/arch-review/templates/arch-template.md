@@ -28,6 +28,8 @@ reviewed_at: <YYYY-MM-DD>
 - Total Findings: <n> (<x> P1, <y> P2, <z> P3)
 - Overall Status: <PASS | WARNING | BLOCKED>
 - Cakupan: <n> berkas · <n> impor · <n> tak terselesaikan · <n> kandidat belum dibuka
+- Sapuan aturan: <aturan yang dicari di luar kandidat skrip>
+- Profil basi: <isi baris `PROFIL BASI` skrip | tidak ada>
 
 ## Temuan
 
@@ -43,6 +45,9 @@ reviewed_at: <YYYY-MM-DD>
 
 ## Urutan Perbaikan
 1. <ID temuan> — <alasan didahulukan>
+
+## Kandidat yang Gugur
+- <kandidat atau kelompoknya> — <alasan gugur>
 
 ## 5 Dimensi
 | # | Dimensi | Status |
@@ -61,3 +66,4 @@ reviewed_at: <YYYY-MM-DD>
 1. `Location` adalah satu jangkar yang dibuka reviewer. Temuan lintas berkas memakai berkas yang akan berubah; pasangannya ditulis di `Evidence`.
 2. `Cost` wajib. Temuan tanpa biaya yang dapat disebut dibuang.
 3. Status dimensi = severity terberat temuannya. Nol temuan: hapus `## Urutan Perbaikan`.
+4. `## Kandidat yang Gugur` memuat setiap kandidat skrip yang dibuka tetapi tidak menjadi temuan, supaya audit berikutnya tidak menilainya dari nol. Nol kandidat gugur: tulis `- tidak ada`. Heading di seksi ini tidak memakai bentuk `### [P…]`, yang dibaca validator sebagai temuan.

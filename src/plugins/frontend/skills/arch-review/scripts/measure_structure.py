@@ -2,11 +2,12 @@
 """Pengukur struktur repo frontend untuk `frontend:arch-review` (Langkah 45 A2).
 
 Skrip ini menghasilkan **kandidat**, bukan temuan: graf impor antar modul, siklus, berkas besar, nama yang
-menyimpang dari mayoritas folder lapisannya, nama berbahasa Indonesia, controller tanpa logika, dan blok kode
-berulang. Yang memutuskan kandidat mana yang benar-benar masalah adalah model sesudah membuka kodenya.
+menyimpang dari mayoritas folder lapisannya, nama berbahasa Indonesia, controller tanpa logika, kode dan ekspresi
+keputusan berulang, serta tanda profil basi. Yang memutuskan kandidat mana yang benar-benar masalah adalah model sesudah membuka kodenya.
 
 Batas yang diakui: impor dibaca dari teks, bukan dari compiler. Specifier lokal yang tidak dapat diselesaikan dan
 `import()` berargumen dinamis didaftar di `unresolved`/`dynamic_imports` — graf dengan banyak entri itu tidak lengkap.
+Penjaga batas dibaca dari `package.json` dan konfigurasi lint repo; konfigurasi bersama dari paket lain tidak terbaca.
 
 - `--path <dir>`  — source root yang diukur (default: `source_root` profil, lalu `src`, lalu root repo).
 - `--limit <n>`   — baris per daftar pada keluaran teks (default 15); jumlah total selalu dicetak. `--json` utuh.
@@ -42,13 +43,18 @@ SHELL_DIRS = ("routes", "app", "router", "routing", "navigation")
 COMPOSITION_DIRS = ("pages", "views", "screens")
 ROLE_DIRS = {"dto", "services", "service", "api", "actions", "hooks", "view-model", "view-models", "controllers",
              "controller", "stores", "store", "queries", "mutations", "schemas", "types", "utils"}
-BOUNDARY_TOOLS = ("dependency-cruiser", "eslint-plugin-boundaries", "eslint-plugin-import", "eslint-plugin-import-x",
-                  "steiger", "@nx/eslint-plugin", "@softarc/sheriff-core")
+# `eslint-plugin-import` tidak ada di sini: terpasang belum berarti menjaga batas, yang dihitung aturannya (46 L2).
+BOUNDARY_TOOLS = ("dependency-cruiser", "eslint-plugin-boundaries", "steiger", "@nx/eslint-plugin", "@softarc/sheriff-core")
+LINT_CONFIG = re.compile(r"(?:eslint\.config\.(?:js|mjs|cjs|ts|mts|cts)|\.eslintrc(?:\.(?:js|cjs|json))?|biome\.jsonc?|"
+                         r"\.oxlintrc\.json)$")
+BOUNDARY_RULE = re.compile(r"['\"](?P<rule>(?:[\w@-]+/)*no-restricted-(?:imports|paths)|noRestrictedImports)['\"]\s*:\s*")
+MODULE_PATH = re.compile(r"['\"][^'\"\n]*(?:\b(?:features?|modules|shared|pages|views|screens|domain)\b|\.\./)[^'\"\n]*['\"]")
 LARGE_FILE_LINES = 300
 MANY_FEATURES = 3
 MEDIUM_FILES = 120           # repo tidak feature-first tetap terukur lewat jumlah berkasnya
 DUP_WINDOW = 10
 DUP_FILES = 3
+PAIR_LINES = 25              # dua berkas saja: baru layak dibuka bila yang identik panjang
 
 
 class ImportRef(NamedTuple):
@@ -525,15 +531,23 @@ def name_style(stem: str) -> str:
     return "camel" if re.fullmatch(r"[a-z][A-Za-z0-9]*", stem) else "other"
 
 
+# Peran yang sah berdampingan di satu folder lapisan (`api/`), bukan pola yang saling menyimpang (46 L3).
+SIBLING_ROLES = {".mutation": ".query", ".mutations": ".query", ".queries": ".query"}
+
+
 def file_signature(name: str) -> Tuple[str, str, str]:
-    """`(gaya, prefix use, suffix peran)`: `order.query.ts` → `(lower, '', .query)`."""
+    """`(gaya, prefix use, suffix peran)`: `order.query.ts` → `(lower, '', .query)`.
+
+    Peran bersaudara disetarakan, dan `.svelte` pada modul rune dilepas: `x.controller.svelte.ts` = `x.controller.ts`.
+    """
     stem = file_stem(name)
     suffix = name[len(stem):]
     for ext in CODE_EXT:
         if suffix.endswith(ext):
             suffix = suffix[:-len(ext)]
             break
-    return name_style(stem), "use" if re.match(r"use[A-Z]", stem) else "", suffix
+    suffix = re.sub(r"(?<=.)\.svelte$", "", suffix)
+    return name_style(stem), "use" if re.match(r"use[A-Z]", stem) else "", SIBLING_ROLES.get(suffix, suffix)
 
 
 def naming_outliers(files: Iterable[str]) -> List[Dict[str, Any]]:
@@ -593,27 +607,127 @@ def is_controller(rel: str) -> bool:
 _BOILERPLATE = re.compile(r"^(?:(?:readonly\s+)?get \w+\(\).*|return [\w.$?]+;?|[\w$]+,|[\W_]*)$")
 
 
-def duplicate_blocks(sources: Dict[str, List[Tuple[int, str]]]) -> List[Dict[str, Any]]:
-    """Jendela `DUP_WINDOW` baris kode yang sama di ≥ `DUP_FILES` berkas, digabung bila berurutan."""
-    windows: Dict[str, List[Tuple[str, int]]] = defaultdict(list)
+Windows = Dict[str, List[Tuple[str, Tuple[int, ...]]]]
+
+
+def code_windows(sources: Dict[str, List[Tuple[int, str]]]) -> Windows:
+    """Isi jendela `DUP_WINDOW` baris kode → tempatnya (berkas, nomor barisnya)."""
+    windows: Windows = defaultdict(list)
     for rel, lines in sources.items():
         body = [(n, l) for n, l in lines if not re.match(r"(?:import|export)\b[^=(]*\bfrom\b|import\b", l)]
         for i in range(len(body) - DUP_WINDOW + 1):
             chunk = [l for _, l in body[i:i + DUP_WINDOW]]
             if sum(1 for l in chunk if not _BOILERPLATE.match(l)) >= 6:
-                windows["\n".join(chunk)].append((rel, body[i][0]))
+                windows["\n".join(chunk)].append((rel, tuple(n for n, _ in body[i:i + DUP_WINDOW])))
+    return windows
+
+
+def duplicate_blocks(windows: Windows) -> List[Dict[str, Any]]:
+    """Jendela `DUP_WINDOW` baris kode yang sama di ≥ `DUP_FILES` berkas, digabung bila berurutan."""
     merged: Dict[Tuple[str, ...], Dict[str, int]] = {}
     for hits in windows.values():
         files = tuple(sorted({rel for rel, _ in hits}))
         if len(files) >= DUP_FILES:
             first = merged.setdefault(files, {})
-            for rel, line in hits:
-                first[rel] = min(first.get(rel, line), line)
+            for rel, numbers in hits:
+                first[rel] = min(first.get(rel, numbers[0]), numbers[0])
     result: List[Tuple[str, ...]] = []
     for files in sorted(merged, key=lambda f: (-len(f), f)):
         if not any(set(files) <= set(kept) for kept in result):   # keluarga berkas yang sama dilaporkan sekali
             result.append(files)
     return [{"files": [f"{rel}:{merged[files][rel]}" for rel in files]} for files in result]
+
+
+def duplicate_pairs(windows: Windows, families: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Dua berkas dengan ≥ `PAIR_LINES` baris identik (46 L1).
+
+    Salinan ketiga yang sudah berbeda membuat keluarga ≥ 3 berkas tidak terbentuk, padahal justru itu yang berisiko.
+    Pasangan yang seluruhnya berada di satu keluarga `duplicate_blocks` tidak diulang.
+    """
+    covered = [{f.rsplit(":", 1)[0] for f in family["files"]} for family in families]
+    shared: Dict[Tuple[str, str], Dict[str, Set[int]]] = defaultdict(lambda: defaultdict(set))
+    for hits in windows.values():
+        by_file: Dict[str, List[Tuple[int, ...]]] = defaultdict(list)
+        for rel, numbers in hits:
+            by_file[rel].append(numbers)
+        names = sorted(by_file)
+        for i, a in enumerate(names):
+            for b in names[i + 1:]:
+                for rel in (a, b):
+                    shared[(a, b)][rel].update(n for numbers in by_file[rel] for n in numbers)
+    result = [{"files": [f"{rel}:{min(shared[pair][rel])}" for rel in pair],
+               "lines": min(len(shared[pair][rel]) for rel in pair)}
+              for pair in shared if not any(set(pair) <= family for family in covered)]
+    return sorted((r for r in result if r["lines"] >= PAIR_LINES), key=lambda r: (-r["lines"], r["files"]))
+
+
+_TOKEN = re.compile(rf"'[^'\n]*'|\"[^\"\n]*\"|(?<![\w$.]){_IDENT}(?:\??\.{_IDENT})*")
+_KEYWORDS = {"instanceof", "typeof", "in", "null", "undefined", "true", "false", "new", "await", "void", "return", "as"}
+_TERNARY = re.compile(r"\s\?\s.+\s:\s")
+_CONDITION = re.compile(r"\binstanceof\b|\btypeof\b|[=!]==?|&&|\|\||\s[<>]=?\s")
+
+
+def decision_shape(line: str) -> str:
+    """Bentuk ternary dengan nama variabel dinormalkan; `""` bila bukan keputusan.
+
+    `query.error instanceof Error ? query.error.message : FALLBACK` dan `cause instanceof Error ? cause.message : TEXT`
+    menghasilkan bentuk yang sama. Nama tipe, fungsi, dan isi string dipertahankan karena itulah aturannya.
+    """
+    text = re.sub(r"^(?:export\s+)?(?:(?:const|let|var|return)\s+)?(?:[\w$.]+(?:\s*:\s*[\w$<>\[\] |]+)?\s*=(?!=)\s*)?", "", line)
+    text = text.rstrip(",; ")
+    while text.startswith("$derived(") and text.endswith(")"):
+        text = text[len("$derived("):-1]
+    # Template literal sudah dikosongkan `mask`, jadi dua isi yang berbeda akan tampak sama.
+    if not _TERNARY.search(text) or not _CONDITION.search(text) or "`" in text:
+        return ""
+    tokens = list(_TOKEN.finditer(text))
+
+    def variable(m: "re.Match[str]") -> str:
+        """Bagian token yang merupakan nama variabel; pemanggilan method menyisakan pemiliknya."""
+        token = m.group(0)
+        if token[0] in "'\"" or token in _KEYWORDS or re.match(r"[A-Z]", token):
+            return ""
+        if text[m.end():m.end() + 1] == "(":
+            return token.rpartition(".")[0].rstrip("?")
+        return token
+
+    paths = {v.replace("?.", ".") for v in map(variable, tokens) if v}
+    names: Dict[str, str] = {}
+    out, last = [], 0
+    for m in tokens:
+        token, path = m.group(0), variable(m)
+        out.append(text[last:m.start()])
+        last = m.end()
+        if path:
+            plain = path.replace("?.", ".")
+            base = min((p for p in paths if plain == p or plain.startswith(p + ".")), key=len)
+            out.append(names.setdefault(base, f"v{len(names) + 1}") + plain[len(base):] + token[len(path):])
+        elif re.fullmatch(r"[A-Z][A-Z0-9_]+", token):
+            out.append("CONST")
+        else:
+            out.append(token)
+    return "".join(out) + text[last:]
+
+
+def repeated_decisions(sources: Dict[str, List[Tuple[int, str]]]) -> List[Dict[str, Any]]:
+    """Ternary bersyarat yang sama di ≥ `DUP_FILES` berkas: aturan satu baris yang tidak terjangkau blok (46 L1)."""
+    places: Dict[str, List[str]] = defaultdict(list)
+    sample: Dict[str, str] = {}
+    for rel, lines in sources.items():
+        joined: List[Tuple[int, str]] = []
+        for number, line in lines:
+            if joined and re.match(r"[?:]\s", line):      # Prettier memecah ternary panjang ke beberapa baris
+                joined[-1] = (joined[-1][0], f"{joined[-1][1]} {line}")
+            else:
+                joined.append((number, line))
+        for number, line in joined:
+            shape = decision_shape(line)
+            if shape:
+                places[shape].append(f"{rel}:{number}")
+                sample.setdefault(shape, line)
+    result = [{"shape": shape, "sample": sample[shape], "places": where} for shape, where in places.items()
+              if len({p.rsplit(":", 1)[0] for p in where}) >= DUP_FILES]
+    return sorted(result, key=lambda r: (-len(r["places"]), r["shape"]))
 
 
 def repeated_functions(masked: Dict[str, str]) -> List[Dict[str, Any]]:
@@ -678,6 +792,69 @@ def indonesian_names(sources: Dict[str, str], source_prefix: str) -> List[Dict[s
 
 def read_profile(root: Path) -> Dict[str, Any]:
     return read_jsonc(profile_dir_for(root) / "index.json")
+
+
+PROFILE_EVIDENCE = ("structure.md", "layer-adoption.md", "invariants.md", "surface-map.md")
+_EVIDENCE = re.compile(r"`(?P<path>[^`\s<>*{}#]+/[^`\s<>*{}#/]+\.(?:ts|tsx|js|jsx|svelte|css))(?:#[^`]*|:\d+(?:-\d+)?)?`")
+
+
+def profile_staleness(root: Path, features: List[str]) -> Dict[str, List[str]]:
+    """Tanda profil basi (46 L4): fitur di disk yang tidak ada di daftar *Features Path*, dan bukti yang berkasnya hilang.
+
+    Fitur hanya dibandingkan bila profil memang merinci namanya (sedikitnya separuh fitur di disk disebut); profil yang
+    menulis "33 fitur" lalu mencontohkan dua nama tidak dituduh.
+    """
+    texts = {}
+    for name in PROFILE_EVIDENCE:
+        try:
+            texts[name] = (profile_dir_for(root) / name).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+    listed: Set[str] = set()
+    inside = False
+    for line in texts.get("structure.md", "").splitlines():
+        if re.match(r"(?:- |#)", line):
+            inside = "**Features Path**" in line
+        if inside:
+            listed.update(re.findall(r"`([\w-]+)/?`", line))
+    itemized = 2 * sum(f in listed for f in features) >= len(features)
+    dead: List[str] = []
+    for name, text in texts.items():
+        for m in _EVIDENCE.finditer(text):
+            path = m.group("path").lstrip("/")
+            # Hanya jalur dari root repo yang dapat dipastikan; `components/x.svelte` bisa relatif terhadap apa saja.
+            if (root / path.split("/", 1)[0]).is_dir() and not (root / path).exists():
+                entry = f"{name}: `{path}`"
+                if entry not in dead:
+                    dead.append(entry)
+    return {"unlisted_features": [f for f in features if f not in listed] if itemized else [], "missing_evidence": dead}
+
+
+def boundary_rules(root: Path, app_root: Path) -> List[str]:
+    """Aturan pembatas impor antar modul di konfigurasi lint; larangan paket (`lodash`) dan aturan `off` tidak dihitung."""
+    found = []
+    for folder in dict.fromkeys((app_root, root)):
+        for path in sorted(p for p in folder.iterdir() if p.is_file() and LINT_CONFIG.match(p.name)):
+            try:
+                text = mask(path.read_text(encoding="utf-8-sig"))
+            except UnicodeDecodeError:
+                continue
+            shape = mask(text, strings=True)
+            for m in BOUNDARY_RULE.finditer(text):
+                depth, end = 0, m.end()
+                while end < len(text):           # nilai aturan: sampai koma atau penutup di tingkat yang sama
+                    c = shape[end]
+                    if c in ")]}" and depth == 0 or c == "," and depth == 0:
+                        break
+                    depth += (c in "([{") - (c in ")]}")
+                    end += 1
+                value = text[m.end():end]
+                if re.match(r"\[?\s*(?:['\"]off['\"]|0\b)", value) or not MODULE_PATH.search(value):
+                    continue
+                label = f"{m.group('rule')} ({path.relative_to(root).as_posix()})"
+                if label not in found:
+                    found.append(label)
+    return found
 
 
 def suggest_scale(features: int, apps: int, composers: int, files: int) -> Tuple[str, str]:
@@ -797,6 +974,8 @@ def measure(root: Path, path: str = "") -> Dict[str, Any]:
     root_manifest = read_jsonc(root / "package.json")
     dependencies = {name for data in (manifest, root_manifest) for field in ("dependencies", "devDependencies")
                     if isinstance(data.get(field), dict) for name in data[field]}
+    windows = code_windows(lines)
+    blocks = duplicate_blocks(windows)
     scale, reason = suggest_scale(len(modules.features), len(app_dirs), len(composers), len(masked))
     return {
         "status": "MEASURED",
@@ -807,8 +986,11 @@ def measure(root: Path, path: str = "") -> Dict[str, Any]:
         "shape": {"features": modules.features, "apps": sorted(app_dirs), "zones": dict(Counter(
                       z.split(":", 1)[0] for z in zones.values())),
                   "composition_layer": any(z == "pages" for z in zones.values()),
-                  "boundary_tools": sorted(t for t in BOUNDARY_TOOLS if t in dependencies)},
+                  "boundary_tools": sorted(t for t in BOUNDARY_TOOLS if t in dependencies) + boundary_rules(root, app_root)},
         "scale": {"suggested": scale, "reason": reason},
+        # Profil mencatat satu aplikasi; `--path` ke aplikasi lain tidak dibandingkan dengannya.
+        "profile": profile_staleness(
+            root, modules.features if not configured or source_rel == Path(configured).as_posix() else []),
         "modules": {
             "mutual_features": mutual,
             "feature_cycles": strongly_connected(runtime_graph),
@@ -823,7 +1005,8 @@ def measure(root: Path, path: str = "") -> Dict[str, Any]:
         "naming": {"outliers": naming_outliers(rel for rel in masked if feature_of(modules.parts(rel))), "indonesian": indonesian_names(bare, prefix)},
         "responsibility": {"large_or_composing": large},
         "simplicity": {"thin_controllers": thin, "repeated_functions": repeated_functions(bare),
-                       "duplicate_blocks": duplicate_blocks(lines)},
+                       "duplicate_blocks": blocks, "duplicate_pairs": duplicate_pairs(windows, blocks),
+                       "repeated_decisions": repeated_decisions(lines)},
     }
 
 
@@ -837,7 +1020,16 @@ def format_text(data: Dict[str, Any], limit: int) -> str:
            f"Skala usulan: {data['scale']['suggested']} — {data['scale']['reason']}",
            f"Fitur ({len(shape['features'])}): {', '.join(shape['features']) or '—'}",
            f"Lapisan penggabung (pages/views/screens): {'ada' if shape['composition_layer'] else 'tidak ada'} · "
-           f"alat penjaga batas: {', '.join(shape['boundary_tools']) or 'tidak ada'}"]
+           f"alat penjaga batas: {', '.join(shape['boundary_tools']) or 'tidak terdeteksi'}"]
+
+    stale = data["profile"]
+    if stale["unlisted_features"] or stale["missing_evidence"]:
+        facts = ([f"fitur belum tercatat di `structure.md`: {', '.join(stale['unlisted_features'])}"]
+                 if stale["unlisted_features"] else [])
+        facts += [f"{len(stale['missing_evidence'])} bukti menunjuk berkas yang tidak ada ("
+                  + ", ".join(stale["missing_evidence"][:5]) + (", …" if len(stale["missing_evidence"]) > 5 else "") + ")"] \
+            if stale["missing_evidence"] else []
+        out.append(f"PROFIL BASI: {'; '.join(facts)}")
 
     def section(title: str, rows: List[str]) -> None:
         out.append(f"\n## {title} ({len(rows)})")
@@ -875,6 +1067,11 @@ def format_text(data: Dict[str, Any], limit: int) -> str:
     section("Blok kode berulang di ≥ 3 berkas", [", ".join(f"`{p}`" for p in b["files"][:5])
                                                  + (f" +{len(b['files']) - 5}" if len(b["files"]) > 5 else "")
                                                  for b in simple["duplicate_blocks"]])
+    section(f"Pasangan berkas dengan ≥ {PAIR_LINES} baris identik", [
+        f"{' ↔ '.join(f'`{p}`' for p in d['files'])} — {d['lines']} baris" for d in simple["duplicate_pairs"]])
+    section("Ekspresi keputusan berulang di ≥ 3 berkas", [
+        f"{len(d['places'])} tempat: `{d['sample'][:140].replace('`', '')}` · {', '.join(f'`{p}`' for p in d['places'][:5])}"
+        + (f" +{len(d['places']) - 5}" if len(d["places"]) > 5 else "") for d in simple["repeated_decisions"]])
     section("Impor tak terselesaikan", cov["unresolved"])
     if cov["unreadable"]:
         section("Berkas bukan UTF-8", cov["unreadable"])

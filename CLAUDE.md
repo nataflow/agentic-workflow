@@ -130,6 +130,9 @@ skeletons), `dispatcher/` (prompts used to dispatch subagents), `scripts/`, and 
   reporting. Its standard (three scales `small`/`medium`/`large`, module boundaries, English identifiers with DTO fields, UI
   text, and local terms exempt) lives only in `contract/references/layer-patterns.md` sections 4–5, shared with `contract`;
   the repo profile always wins. Same `REVIEW_AUDIT` lane, same `frontenddev/reviews/` + `validate_audit.py`.
+  Step 46: boundary guards are read from lint config as well as `package.json`, two-file duplicates and repeated ternary
+  rules are candidates, `PROFIL BASI` flags a profile that lags the code (warning, never a FAIL), and one rule sweep
+  outside the script's list is mandatory.
 - **quickdev** — **development stopped (2026-12-23, user decision): no new features; the standalone `skills/planning` replaces it.** Still
   shipped and tested as is. Lightweight for small, early-stage repos: three skills `plan → execute → review`,
   no taskdir, no subagents, no repo profile. `plan` absorbs code tracing and clarification (scale `kecil`/`standar`,

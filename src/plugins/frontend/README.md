@@ -25,7 +25,7 @@ spesifik-stack hidup di satu adapter `skills/profile/stacks/<stack-id>.md` yang 
 | `frontend:architect` | eksekusi sekuensial, verifikasi penutup, review tunggal | status brief, `REVIEW.md` (ditulis `code-reviewer`) | commit kode unit; `validate_review.py` |
 | `frontend:report` | laporan penutup | `REPORT.md` | `validate_report.py` — penanda tuntas |
 | `frontend:review` | review ad-hoc di luar rantai aktif | chat, atau `frontenddev/reviews/<berkas>.md` | commit bila `--write` |
-| `frontend:arch-review` | audit struktur seluruh repo: batas modul, skala, penamaan, SRP/DIP, KISS/DRY | chat, atau `frontenddev/reviews/<berkas>.md` | commit bila `--write` |
+| `frontend:arch-review` | audit struktur seluruh repo: batas modul, skala, penamaan, SRP/DIP, KISS/DRY | chat, atau `frontenddev/reviews/<berkas>.md` | commit bila diterbitkan (`write: true` atau pilihan user) |
 | `frontend:ticket` | tiket teknis cepat berbukti `path:baris` untuk dikerjakan nanti, di luar gate | `frontenddev/tickets/<YYMMDDhhmm>-<slug>/TICKET.md`, lokal tanpa commit | `ticket.py approve` |
 
 Hanya `lead`, `profile`, `review`, `arch-review`, dan `ticket` yang muncul di menu `/`. Tujuh lainnya ber-`user-invocable: false`:
@@ -391,8 +391,10 @@ dirancang plugin sendiri. Ringkasnya: arah impor `rute → pages → features �
 kode berbahasa Inggris, dengan field DTO, teks UI, dan istilah lokal sebagai pengecualian. Profil repo selalu menang.
 
 `arch-review` tidak menebak dari ingatan: `measure_structure.py` membaca graf impor, siklus, berkas penggabung, nama
-yang menyimpang, dan kode berulang sebagai kandidat, lalu tiap kandidat dibuka sebelum menjadi temuan. Batasnya:
-impor dibaca dari teks (yang tak terselesaikan didaftar), dan kosakata Indonesianya terbatas.
+yang menyimpang, serta kode dan ekspresi keputusan berulang sebagai kandidat, lalu tiap kandidat dibuka sebelum menjadi
+temuan. Penjaga batas dibaca dari `package.json` dan konfigurasi lint, dan profil yang tertinggal dari kode dilaporkan
+sebagai `PROFIL BASI`. Batasnya: impor dibaca dari teks (yang tak terselesaikan didaftar), kosakata Indonesianya
+terbatas, dan duplikasi yang salinannya sudah berbeda dicari lewat sapuan aturan, bukan skrip.
 
 ## Questions Deliberately Not Asked
 
