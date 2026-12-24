@@ -81,7 +81,9 @@ def _workspace(v) -> str:
             "Gerbang backend tidak berlaku di sini: skrip prasyarat skill backend butuh repo git.\n\n"
             f"Kerja backend dijalankan dari dalam repo backend: {repos}. Memahami atau menelusuri kode repo anak "
             "dari root (peta aplikasi, alur di dalam satu repo, atau jahitan lintas repo) lewat `/fullstack:explore` "
-            "(bila plugin fullstack terpasang), bukan subagent `Explore` atau `general-purpose` bawaan.\n"
+            "(bila plugin fullstack terpasang), bukan subagent `Explore` atau `general-purpose` bawaan. Kerja yang "
+            "menyentuh backend dan frontend sekaligus dimulai dari `/fullstack:lead`: kontrak BE+FE disepakati di root, "
+            "lalu satu tiket per repo dikerjakan lewat gerbang repo masing-masing (Langkah 44).\n"
             "</backend-tech-lead-gate>")
 
 

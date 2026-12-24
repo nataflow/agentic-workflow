@@ -32,6 +32,7 @@ user-invocable: false
 
 - Baca `TASK.md` (`SC-{n}`, `## Out of Scope` sebagai plafon endpoint/DTO/layer, `finding_source`/`findings`), lalu `FLOW.md`/`UI.md` sesuai `sections` — keduanya `APPROVED` dan utuh, dijamin skrip.
 - **Re-entry** (hop CONTRACT `[~]`): sumber perubahan dibaca dari disk, bukan ingatan sesi — alasan kejadian `reopen` terakhir di `## Riwayat Rantai` `TASK.md`, `REVIEW.md`, `.explore/closing-verification.md`, dan `## Triase` tiap `report-<NN>.md` untuk berkas yatim. Files Touched wajib mencakup union `files_touched` **seluruh** brief, termasuk `DONE`/`BLOCKED` (Check E menagihnya); pada eskalasi dari `HOTFIX_MINOR`, berkas brief `DONE` lama ikut dimasukkan. AC yang *Sumber*-nya menyebut SC yang kini gugur → revisi (buang token itu, atau buang AC bila tak memikul apa pun lagi) — `validate_doc.py` menolaknya.
+- **Kontrak fullstack** (Langkah 44): `ticket_source` `TASK.md` berupa tiket `frontend:ticket` bersalinan kontrak (frontmatter `contract_seal`) → baca `CONTRACT.md` di ticketdir tiket itu. Endpoint, field, galat, dan aturannya adalah sumber Phase 2 butir 1 yang sudah disepakati dengan backend: ditulis persis salinan, tidak dibuktikan dari kode backend, dan tidak ditunggu kesiapannya.
 - Baca `.claude/profile/frontenddev/index.json` (`stack`), `stack.md`, `surface-map.md`, `invariants.md`, `layer-adoption.md`, dan `## Layer taxonomy` adapter `stacks/<stack>.md` — kosakata tabel Layer Shape.
 
 ### Phase 1 — Penelusuran Kode
@@ -40,7 +41,7 @@ Periksa HTTP client bersama, konvensi query key factory, dan tingkat adopsi View
 
 ### Phase 2 — Kontrak Data & Sapuan Dua Arah
 
-1. **Endpoint**: method, path, query params, request DTO, response DTO, error model, pemetaan status → pesan UI manusiawi.
+1. **Endpoint**: method, path, query params, request DTO, response DTO, error model, pemetaan status → pesan UI manusiawi. Dengan kontrak fullstack (Phase 0), bentuk endpoint menyalin `## Endpoint` dan `## Galat`-nya apa adanya; kebutuhan FE yang tidak tersedia di sana berhenti di sini dan dikembalikan ke `fullstack:contract`, bukan dikarang atau ditambal fallback lokal.
 2. **Sapuan maju**: tiap field response DTO punya jalur ke props `*UI`, atau dinyatakan tidak dipakai di *Decisions Not Taken*.
 3. **Sapuan mundur**: tiap Data Demand `FLOW.md` dan tiap kebutuhan `UI.md` terakomodasi field DTO. Kebutuhan yang tidak disediakan backend → fallback lokal eksplisit atau tanyakan ke user sebelum kontrak dikunci.
 4. **Cache**: list → factory berparameter `KEY_FACTORY.list(filters)`; mutasi → invalidasi eksplisit sesuai idiom adapter.

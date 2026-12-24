@@ -737,6 +737,8 @@ Plafon (reopen 3 per hop dan 6 per taskdir, eskalasi 2, revisi 2), epoch ronde r
   - Bug korektness, keamanan, atau efisiensi pada diff → `/code-review`.
   - Konvensi repo di luar rantai aktif → `frontend:review`.
 
+- **Dari `fullstack:delegate`** (Langkah 44). Tiket `frontend:ticket` mode delegasi (`ticket.py new --kontrak <CONTRACT.md> --induk-ac <n,…>`) membawa salinan kontrak BE+FE di ticketdir beserta `contract_key`, `contract_seal`, `induk_ac`; batas AC 10. `ticket_source` menagih salinannya (`precondition_lib.contract_copy_problem`, identik di backend dan frontend): salinan yang berubah = DRIFT. `lead` Phase 7 tidak menanyakan kesiapan API untuk tiket ini, tiket boleh memikul layar baru, dan `frontend:contract` menyalin endpoint kontrak.
+
 ## Titik Gagal & Pemulihan
 
 | Kondisi | Penegak | Pemulihan |

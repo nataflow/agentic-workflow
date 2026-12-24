@@ -116,7 +116,8 @@ yang masih memakai `mcp_server` (nama server MCP di Claude Code) gagal dengan pe
 | `analyst` | tiket → task, notulen → dokumen | sinkron dilewati | segmen `nataflow GAGAL`, alur tidak tertahan |
 | `backend`, `frontend` | taskdir → workdir beserta dokumennya | sinkron dilewati; gerbang `task` memperingatkan | segmen `nataflow GAGAL`, rantai tidak tertahan |
 | `quickdev` | rencana → workdir | sinkron dilewati | segmen `nataflow GAGAL`, alur tidak tertahan |
-| `product`, `fullstack` | tidak dipakai | — | — |
+| `fullstack` | kontrak BE+FE → task induk (config di root multi-repo) | sinkron dilewati | segmen `nataflow GAGAL`, kontrak tetap di disk |
+| `product` | tidak dipakai | — | — |
 
 **Risiko yang perlu diketahui.** Sejak Langkah 24 dokumen taskdir backend/frontend (`TASK.md`, BRD/PRD, brief,
 `REVIEW.md`, `REPORT.md`) tidak di-commit. Tanpa server nataflow, satu-satunya salinan dokumen itu ada di disk

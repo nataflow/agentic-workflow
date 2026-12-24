@@ -23,6 +23,9 @@ argument-hint: "<permintaan teknis singkat>"
 ## Parameter [REQUIRED]
 
 - `request` — string — wajib — permintaan user apa adanya, disalin utuh ke `--request`.
+- `kontrak`, `induk_ac` — string — opsional, berpasangan — **mode delegasi** dari `fullstack:delegate` (Langkah 44):
+  path absolut `CONTRACT.md` fullstack `APPROVED` dan nomor AC kontrak yang dipikul tiket ini (`1,3`). Keduanya
+  diteruskan apa adanya ke `ticket.py new --kontrak … --induk-ac …`; dilarang diisi tanpa keluaran `delegate.py`.
 
 ## Workflow
 
@@ -52,6 +55,11 @@ Hentikan tiket cepat dan arahkan ke jalur lain bila salah satu benar:
 - gejala bug yang penyebabnya belum diketahui → `backend:debug`;
 - butuh lebih dari 5 AC.
 
+**Mode delegasi.** Tiket bersalinan kontrak fullstack memikul satu sisi kontrak BE+FE yang sudah direview dan
+disetujui di root, jadi batas AC naik menjadi 10 dan butir "lebih dari satu perubahan" tidak berlaku selama semuanya
+memikul `induk_ac` yang sama. Butir lain tetap berlaku. Endpoint, field, galat, dan aturan ditulis persis salinan
+kontrak; yang tidak ada di kontrak tidak ditambah di tiket — kembalikan ke `fullstack:contract`.
+
 ### Fase 4 — Satu Pertanyaan
 
 Ambiguitas yang mengubah isi kartu (mis. `GET /users/{id}` atau `GET /me`, field wajib atau opsional) → paling
@@ -59,12 +67,13 @@ banyak **satu** `AskUserQuestion`, opsi berasal dari temuan kode. Selain itu jan
 
 ### Fase 5 — Tulis Kartu
 
-1. `ticket.py new --slug <slug> --title "<judul>" --request -` dengan permintaan asli user lewat stdin.
+1. `ticket.py new --slug <slug> --title "<judul>" --request -` dengan permintaan asli user lewat stdin; mode delegasi
+   menambah `--kontrak <path> --induk-ac <n,…>`, dan `new` menyalin kontrak ke `CONTRACT.md` di ticketdir.
 2. Isi kelima seksi `TICKET.md` di path keluaran `new`, ganti seluruh placeholder `<isi: …>`:
    - `## Kondisi Sekarang` — butir fakta berbukti `` `path:baris` `` atau `` `path:awal-akhir` `` relatif root repo.
    - `## Perubahan` — keadaan target per butir, menyebut simbol dan berkas sasaran.
-   - `## Acceptance Criteria` — `- **AC-{n}**: …` berurutan dari 1, paling banyak 5, masing-masing bisa diverifikasi
-     dari luar (response, status, data tersimpan, pesan galat).
+   - `## Acceptance Criteria` — `- **AC-{n}**: …` berurutan dari 1, paling banyak 5 (10 di mode delegasi),
+     masing-masing bisa diverifikasi dari luar (response, status, data tersimpan, pesan galat).
    - `## Dampak Kontrak` — baris pertama diawali `aditif`, `mengubah`, `menghapus`, atau `tidak ada`, lalu siapa
      yang terdampak. Konsumen di repo lain (frontend, layanan lain) cukup dicatat di sini, tidak ditiketkan.
 3. `ticket.py check --ticketdir <ticketdir>` sampai `CHECK PASS`.
@@ -85,6 +94,8 @@ Sesudah `approve` (atau `cancel` atas tiket yang pernah READY): `ticket.py sync 
 
 ## Guardrails
 
+- Salinan `CONTRACT.md` di ticketdir tidak pernah disunting: salinan yang segelnya beda membuat tiket `DRIFT` dan
+  ditolak `ticket_source`. Kontrak hanya berubah lewat `fullstack:contract` di root, lalu tiket dibuat ulang.
 - Kartu memakai istilah kode apa adanya (nama endpoint, struct, kolom) dalam backtick; tanpa prosa pengantar.
 - `## Permintaan` tulisan `new`; jangan diubah.
 - Tiket READY yang perlu diubah → `ticket.py reopen --ticketdir <ticketdir>`, sunting, `check`, lalu Fase 6.

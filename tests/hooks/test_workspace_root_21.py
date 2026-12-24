@@ -127,3 +127,4 @@ def test_root_menunjuk_fullstack_untuk_semua_penelusuran(satu_proyek, plugin):
     text = _context(plugin, satu_proyek)
     assert "alur di dalam satu repo" in text and "jahitan lintas repo" in text
     assert "bukan subagent `Explore` atau `general-purpose` bawaan" in text
+    assert "`/fullstack:lead`" in text and "satu tiket per repo" in text, "44: kerja lintas BE+FE dari root"

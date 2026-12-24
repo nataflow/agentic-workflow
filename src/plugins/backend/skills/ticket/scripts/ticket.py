@@ -41,6 +41,7 @@ from precondition_lib import (  # noqa: E402
     TICKET_AC_RE,
     FrontmatterError,
     cli,
+    contract_copy_problem,
     find_repo_root,
     iter_outside_fences,
     normalize_text,
@@ -78,6 +79,13 @@ PLACEHOLDER_RE = re.compile(r"<isi\b|\{\{")
 EVIDENCE_RE = re.compile(r"`([^`\s:]+):(\d+)(?:-(\d+))?`")
 LIST_ITEM_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 _NA = ("", "-")
+
+SIDE = "BE"
+AC_MAX_DELEGASI = 10
+CONTRACT_KIND = "fullstack-contract"
+CONTRACT_COPY = "CONTRACT.md"
+KONTRAK_DIR = ".fullstack/kontrak"
+KONTRAK_AC_RE = re.compile(r"^- \*\*AC-(\d+)\*\* \[(BE\+FE|BE|FE)\]:")
 
 
 # ── Dasar ─────────────────────────────────────────────────────────────────────
@@ -227,7 +235,9 @@ def classify(root: Path, rel: str) -> Dict[str, Any]:
         seal = str(fm.get("approved_seal") or "-").strip()
         norm = str(fm.get("approved_seal_norm") or "-").strip()
         if seal not in _NA and (ticket_seal(text) == seal or (norm not in _NA and ticket_seal_norm(text) == norm)):
-            info["state"] = "READY"
+            copy = contract_copy_problem(root / rel / TICKET_FILE, fm)
+            info["state"] = "DRIFT" if copy else "READY"
+            info["note"] = copy
         else:
             info["state"] = "DRIFT"
             info["note"] = ("isi berubah sesudah disetujui" if seal not in _NA else "READY tanpa `approved_seal`")
@@ -277,6 +287,112 @@ def cmd_state(root: Path, args: argparse.Namespace) -> int:
     return 0
 
 
+# ── mode delegasi (Langkah 44) ────────────────────────────────────────────────
+# `fullstack:delegate` memecah kontrak BE+FE APPROVED menjadi satu tiket per repo: `new --kontrak --induk-ac` menyalin
+# `CONTRACT.md` ke ticketdir dan menulis `contract_key`, `contract_seal`, `induk_ac` (44 F6). Fungsi di blok ini identik
+# di backend dan frontend (ditagih `tests/fullstack/test_delegasi_44.py`); hanya `SIDE` yang berbeda.
+
+def contract_acs(text: str) -> Dict[int, str]:
+    """`{n: tag}` baris `## Cakupan AC` kontrak fullstack (`- **AC-{n}** [BE|FE|BE+FE]: …`)."""
+    try:
+        _, body = split_frontmatter(text)
+    except FrontmatterError:
+        return {}
+    out: Dict[int, str] = {}
+    for title, lines in sections_of(body):
+        if title == "Cakupan AC":
+            for _, line in lines:
+                m = KONTRAK_AC_RE.match(line)
+                if m:
+                    out.setdefault(int(m.group(1)), m.group(2))
+    return out
+
+
+def side_acs(text: str) -> List[int]:
+    """Nomor AC kontrak yang bertag sisi plugin ini (`SIDE` atau `BE+FE`)."""
+    return sorted(n for n, tag in contract_acs(text).items() if SIDE in tag.split("+"))
+
+
+def parse_induk(value: Any) -> Tuple[List[int], str]:
+    parts = [p.strip().removeprefix("AC-") for p in str(value or "").split(",") if p.strip()]
+    if not parts or not all(p.isdigit() and int(p) > 0 for p in parts):
+        return [], f"`{value}` bukan daftar nomor AC induk (mis. `1,2`)"
+    return sorted({int(p) for p in parts}), ""
+
+
+def load_contract(path: Path) -> Tuple[Optional[str], Dict[str, Any], List[str]]:
+    """Kontrak fullstack APPROVED bersegel → `(teks, frontmatter, masalah)`."""
+    text, problem = read_ticket(path)
+    if text is None:
+        return None, {}, [f"kontrak `{path}`: {problem}"]
+    try:
+        fm, _ = split_frontmatter(text)
+    except FrontmatterError as exc:
+        return None, {}, [f"kontrak `{path}`: {exc}"]
+    if fm.get("kind") != CONTRACT_KIND:
+        return None, fm, [f"`{path}` bukan kontrak fullstack (`kind: {CONTRACT_KIND}`)"]
+    if fm.get("status") != "APPROVED":
+        return None, fm, [f"kontrak berstatus `{fm.get('status') or '-'}` — wajib `APPROVED` lewat `fullstack:contract`"]
+    seal = str(fm.get("approved_seal") or "-").strip()
+    norm = str(fm.get("approved_seal_norm") or "-").strip()
+    if seal in _NA or (ticket_seal(text) != seal and (norm in _NA or ticket_seal_norm(text) != norm)):
+        return None, fm, ["isi kontrak berubah sesudah disetujui — DRIFT; buka ulang lewat `fullstack:contract`"]
+    if not NAME_RE.match(path.parent.name):
+        return None, fm, [f"kontrak `{path}` tidak berada di dir `.fullstack/kontrak/<YYMMDDhhmm>-<slug>/`"]
+    return text, fm, []
+
+
+def delegasi_problems(root: Path, rel: str, fm: Dict[str, Any]) -> List[str]:
+    """Tiket delegasi (`contract_seal` terisi): salinan utuh, `contract_key` dan `induk_ac` sah untuk sisi ini."""
+    if str(fm.get("contract_seal") or "-").strip() in _NA:
+        return []
+    problem = contract_copy_problem(root / rel / TICKET_FILE, fm)
+    if problem:
+        return [problem]
+    problems: List[str] = []
+    key = str(fm.get("contract_key") or "").strip()
+    if not key.startswith(KONTRAK_DIR + "/") or not NAME_RE.match(key.rpartition("/")[2]):
+        problems.append(f"frontmatter `contract_key` wajib `{KONTRAK_DIR}/<YYMMDDhhmm>-<slug>`")
+    induk, err = parse_induk(fm.get("induk_ac", ""))
+    if err:
+        problems.append(f"frontmatter `induk_ac`: {err}")
+    else:
+        text, _ = read_ticket(root / rel / CONTRACT_COPY)
+        ghost = [n for n in induk if n not in side_acs(text or "")]
+        if ghost:
+            problems.append(f"`induk_ac` memuat AC yang tidak bertag {SIDE} di kontrak: "
+                            + ", ".join(f"AC-{n}" for n in ghost))
+    return problems
+
+
+def contract_args(args: argparse.Namespace) -> Tuple[Optional[Dict[str, Any]], List[str]]:
+    """`--kontrak`/`--induk-ac` → `{teks, field frontmatter}`; `(None, [])` bila bukan mode delegasi."""
+    if not args.kontrak and not args.induk_ac:
+        return None, []
+    if not (args.kontrak and args.induk_ac):
+        return None, ["`--kontrak` dan `--induk-ac` wajib berpasangan (mode delegasi `fullstack:delegate`)"]
+    path = Path(args.kontrak).expanduser()
+    path = (path if path.is_absolute() else Path.cwd() / path).resolve()
+    if path.is_dir():
+        path = path / CONTRACT_COPY
+    text, fm, problems = load_contract(path)
+    if problems:
+        return None, problems
+    induk, err = parse_induk(args.induk_ac)
+    if err:
+        return None, [err]
+    allowed = side_acs(text)
+    if not allowed:
+        return None, [f"kontrak tanpa AC bertag {SIDE} — repo ini tidak didelegasi kontrak itu"]
+    ghost = [n for n in induk if n not in allowed]
+    if ghost:
+        return None, [f"AC induk {', '.join(f'AC-{n}' for n in ghost)} tidak bertag {SIDE} di kontrak "
+                      f"(bertag {SIDE}: {', '.join(f'AC-{n}' for n in allowed)})"]
+    fields = {"contract_key": f"{KONTRAK_DIR}/{path.parent.name}", "contract_seal": str(fm.get("approved_seal")),
+              "induk_ac": ",".join(map(str, induk))}
+    return {"text": text, "fields": fields}, []
+
+
 # ── new ───────────────────────────────────────────────────────────────────────
 
 def ensure_ignored(root: Path) -> Tuple[str, List[str]]:
@@ -314,6 +430,9 @@ def cmd_new(root: Path, args: argparse.Namespace) -> int:
     request = sys.stdin.read() if args.request == "-" else args.request
     if not request.strip():
         return fail(args.json, ["`--request` kosong — salin permintaan asli user apa adanya"])
+    contract, problems = contract_args(args)
+    if problems:
+        return fail(args.json, problems)
     for rel in ticketdirs(root):
         m = NAME_RE.match(rel.rpartition("/")[2])
         info = classify(root, rel)
@@ -330,13 +449,19 @@ def cmd_new(root: Path, args: argparse.Namespace) -> int:
     text = (normalize_text(template.read_text(encoding="utf-8"))
             .replace("{{slug}}", slug).replace("{{created}}", created).replace("{{title}}", title)
             .replace("{{request}}", quote(request)))
+    if contract:
+        text = set_fields(text, **contract["fields"])
     note, warnings = ensure_ignored(root)
     (root / rel).mkdir(parents=True)
     (root / rel / TICKET_FILE).write_bytes(text.encode("utf-8"))
     line = f"{PREFIX} NEW: {rel}/{TICKET_FILE} (DRAFT) · {note}"
+    if contract:
+        (root / rel / CONTRACT_COPY).write_bytes(contract["text"].encode("utf-8"))
+        line += (f" · delegasi {contract['fields']['contract_key']} (AC induk {contract['fields']['induk_ac']}, "
+                 f"salinan {CONTRACT_COPY})")
     line += "".join(f"\n  PERINGATAN: {w}" for w in warnings)
     emit(args.json, {"status": "PASS", "ticketdir": rel, "ticket": f"{rel}/{TICKET_FILE}", "note": note,
-                     "warnings": warnings}, line)
+                     "warnings": warnings, **(contract["fields"] if contract else {})}, line)
     return 0
 
 
@@ -412,8 +537,9 @@ def card_problems(root: Path, rel: str, text: str) -> List[str]:
             problems.append("`## Acceptance Criteria` tanpa baris `- **AC-{n}**: …`")
         elif numbers != list(range(1, len(numbers) + 1)):
             problems.append(f"penomoran AC wajib 1..n berurutan (ada: {', '.join(map(str, numbers))})")
-        if len(numbers) > AC_MAX:
-            problems.append(f"{len(numbers)} AC melewati batas {AC_MAX} — bukan tiket cepat; arahkan ke "
+        limit = AC_MAX if str(fm.get("contract_seal") or "-").strip() in _NA else AC_MAX_DELEGASI
+        if len(numbers) > limit:
+            problems.append(f"{len(numbers)} AC melewati batas {limit} — bukan tiket cepat; arahkan ke "
                             f"`backend:tech-lead`")
     ac_section = {no for no, _ in ac_lines}
     strays = [no for no, l in iter_outside_fences(body) if TICKET_AC_RE.match(l) and no not in ac_section]
@@ -431,6 +557,7 @@ def card_problems(root: Path, rel: str, text: str) -> List[str]:
         problems.extend(p for p in (evidence_problems(root, *f, tracked=tracked) for f in found) if p)
     if "Dampak Kontrak" in content and content["Dampak Kontrak"] and not impact_of(body):
         problems.append("baris pertama `## Dampak Kontrak` wajib diawali jenis: " + " | ".join(IMPACTS))
+    problems.extend(delegasi_problems(root, rel, fm))
     return problems
 
 
@@ -546,6 +673,8 @@ def sync_build(root: Path, args: argparse.Namespace, config: Dict[str, Any]
     task = ns.task_args(config, workspace_id, ident, repo, info["title"], card)
     meta = dict(ident, repo=repo, slug=fm.get("slug", ""), kind=KIND, approved_seal=fm.get("approved_seal", "-"),
                 dampak_kontrak=impact_of(body), reopened=int_field(fm, "reopened"))
+    if str(fm.get("contract_key") or "").strip():           # rujukan induk kontrak fullstack (44 F11)
+        meta.update(contract_key=str(fm["contract_key"]).strip(), induk_ac=str(fm.get("induk_ac") or ""))
     task["create"]["metadata"] = ns.compact(meta)
     payload = {"status": "PASS", "enabled": True, "url": config["url"], "ticket_key": rel,
                **ns.workspace_fields(workspace_id, choices), "lookup": task["lookup"], "create": task["create"],
@@ -613,6 +742,8 @@ def main() -> int:
     s.add_argument("--slug", required=True)
     s.add_argument("--title", required=True, help="judul kartu (H1)")
     s.add_argument("--request", required=True, help="permintaan asli user apa adanya, atau `-` untuk stdin")
+    s.add_argument("--kontrak", default="", help="mode delegasi: CONTRACT.md fullstack APPROVED (dari root)")
+    s.add_argument("--induk-ac", default="", help="mode delegasi: nomor AC kontrak yang dipikul tiket ini, mis. 1,2")
     s.add_argument("--json", action="store_true")
     for name in ("check", "approve", "reopen", "cancel"):
         s = sub.add_parser(name)

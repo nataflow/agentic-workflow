@@ -763,9 +763,41 @@ def be_ticket_verdict(root: Path, rel: str) -> Tuple[str, str, str]:
         return ("FAIL", f"tiket backend berstatus `{status}` — wajib `READY`",
                 "Selesaikan tiket di `backend:ticket` sampai READY.")
     sealed = sealed_verdict(root, rel, fm, BE_TICKET_ACTION)
+    if sealed and sealed[0] == "PASS":
+        problem = contract_copy_problem(path, fm)
+        if problem:
+            return "FAIL", f"`{rel}`: {problem} — DRIFT", BE_TICKET_ACTION
     if sealed:
         return sealed
     return "FAIL", f"`{rel}` READY tanpa `approved_seal` — bukan tulisan `ticket.py approve`", BE_TICKET_ACTION
+
+
+# Salinan kontrak fullstack di tiket delegasi (44 F6): `ticket.py new --kontrak` menyalin `CONTRACT.md` yang APPROVED
+# ke ticketdir dan menulis `contract_seal`. Identik di backend dan frontend (ditagih `tests/fullstack/test_delegasi_44.py`).
+CONTRACT_COPY = "CONTRACT.md"
+
+
+def contract_copy_problem(ticket_path: Path, fm: Dict[str, Any]) -> str:
+    """Masalah salinan kontrak tiket delegasi; kosong bila tiket bukan delegasi atau salinannya utuh."""
+    seal = str(fm.get("contract_seal") or "-").strip()
+    if seal in ("", "-"):
+        return ""
+    copy = Path(ticket_path).parent / CONTRACT_COPY
+    try:
+        text = copy.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return f"salinan kontrak `{CONTRACT_COPY}` di samping tiket tidak ada atau tak terbaca"
+    if ticket_seal(text) == seal:
+        return ""
+    try:
+        cfm, _ = split_frontmatter(text)
+    except FrontmatterError:
+        cfm = {}
+    norm = str(cfm.get("approved_seal_norm") or "-").strip()
+    if str(cfm.get("approved_seal") or "-").strip() == seal and norm not in ("", "-") and ticket_seal_norm(text) == norm:
+        return ""
+    return (f"salinan kontrak `{CONTRACT_COPY}` tidak lagi bersegel `{seal}` — kontrak hanya berubah lewat "
+            f"`fullstack:contract` di root")
 
 
 def ticket_source_verdict(root: Path, value: Optional[str]) -> Tuple[str, str, str]:

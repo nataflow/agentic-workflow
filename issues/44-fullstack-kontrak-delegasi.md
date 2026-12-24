@@ -4,8 +4,10 @@ Sumber: diskusi user (2026-12-24): plugin fullstack dikembangkan sebagai langkah
 backend, supaya frontend tidak menunggu backend. Basis kode: commit `1c34897` (fullstack 0.3.2, backend 0.29.2,
 frontend 0.23.1).
 
-**Status (2026-12-24):** dikerjakan bertahap di branch `feat/44-fullstack-kontrak`. Belum: uji lapangan (Tahap 3),
-cermin task anak sebagai subtask asli nataflow.
+**Status (2026-12-24):** Tahap 0–2 dan 4 dikerjakan di branch `feat/44-fullstack-kontrak` (fullstack 0.4.0, backend
+0.30.0, frontend 0.24.0). Tahap 3 baru rantai simulasi di test (`tests/fullstack/test_tiket_lead_44.py`: tiket delegasi
+diterima check 7 `task` backend, penutupan integrasi); uji lapangan nyata di root multi-repo belum. Test baru:
+`tests/fullstack/test_kontrak_44.py`, `test_delegasi_44.py`, `test_tiket_lead_44.py`.
 
 ## Tujuan
 
@@ -45,8 +47,10 @@ tanpa menunggu repo lain, dan backend tidak perlu PRD untuk permukaan yang sudah
 - **F8 — kontrak fullstack menahan PRD.** Perluasan B4: tiket bersalinan kontrak menonaktifkan butir 2 sumbu kontrak
   dan pemicu eskalasi 1 untuk endpoint/DTO/field di `## Endpoint` kontrak dan aturan di `## Aturan`, termasuk sifat
   `berubah` (konsumen FE terkoordinasi lewat kontrak yang sama). `risk: BREAKING` tetap menuntut PRD.
-- **F9 — migrasi dan dampak di brief.** Tanpa PRD, brief backend yang menambah tabel/kolom menulis `## Migrasi &
-  Dampak`; `validate_briefs.py` menagihnya.
+- **F9 — migrasi dan dampak di brief, tanpa seksi baru.** Brief backend sudah punya `## Migration` yang ditagih Check J
+  juga di jalur tanpa PRD (berkas migrasi dari scan Fase 2 butir 5), dan dampak lintas modul sudah dijaga pemicu
+  eskalasi 5. Usulan seksi `## Migrasi & Dampak` dibatalkan karena menduplikasi keduanya; `entry-rules.md` 1A
+  menunjuk ke sana.
 - **F10 — frontend tidak menunggu backend.** Tiket bersalinan kontrak berkebutuhan API `menunggu backend` tidak
   ditanyakan kesiapannya di `lead` Phase 7: FE dibangun di atas kontrak. `frontend:contract` wajib mengikuti salinan
   kontrak fullstack.
@@ -61,9 +65,17 @@ tanpa menunggu repo lain, dan backend tidak perlu PRD untuk permukaan yang sudah
 0. Issue ini dan dua cek fakta (analyst di root, subtask nataflow).
 1. `fullstack:contract`: `kontrak_lib.py`, `contract.py`, skill, templat, `contract-reviewer`.
 2. `fullstack:delegate`: `delegate.py`, mode delegasi `ticket.py` backend/frontend, verifikasi salinan di
-   `precondition_lib.py`, prosa B4/1A, `## Migrasi & Dampak`, frontend Phase 7, cermin nataflow.
+   `precondition_lib.py`, prosa B4/1A, frontend Phase 7, cermin nataflow.
 3. Uji lapangan: rantai simulasi di test; uji nyata menunggu fitur berikutnya di root multi-repo.
 4. `fullstack:ticket`, lalu `fullstack:lead`.
+
+- **F13 — penutupan integrasi.** `delegate.py close` hanya bila tiap tiket turunan READY punya taskdir ber-`REPORT.md`
+  dan user mengonfirmasi uji integrasi; menulis `integrasi: SELESAI` di luar segel, dan `contract.py sync` menandai
+  task induk `done`.
+- **F14 — tiket basi dibatalkan, bukan dibuka ulang.** `reopen` mempertahankan salinan kontrak lama, jadi tiket turunan
+  yang `BASI`/`DRIFT` dibatalkan di repo-nya lalu dibuat ulang dari kontrak sekarang.
+- **F15 — gerbang root menunjuk `/fullstack:lead`.** Teks SessionStart backend/frontend di root multi-repo menyebut
+  `/fullstack:lead` untuk kerja yang menyentuh kedua sisi.
 
 ## Batas yang diterima
 
@@ -77,6 +89,6 @@ Baru di plugin fullstack: `skills/_common/kontrak_lib.py`, `contract.py`, `deleg
 `skills/contract/`, `skills/delegate/`, `skills/ticket/`, `skills/lead/`, `agents/contract-reviewer.md`, salinan
 `nataflow_sync.py`/`nataflow_client.py`. Diubah: backend dan frontend `skills/ticket/` (SKILL, `ticket.py`),
 `skills/_common/precondition_lib.py`; backend `analyst/references/chain-rules.md`, `plan/references/entry-rules.md`,
-`plan/templates/brief-template.md`, `plan/scripts/validate_briefs.py`, `tech-lead/references/gate-scope.md`; frontend
+`tech-lead/references/gate-scope.md`; frontend
 `lead/references/permintaan-baru.md`, `contract/SKILL.md`. Di luar plugin: `flow/*.md`, `CLAUDE.md`,
 `tests/test_smoke.py`, test baru `tests/fullstack/test_kontrak_44.py` dan kawan-kawan.

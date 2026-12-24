@@ -10,7 +10,8 @@ import pytest
 
 from conftest import PLUGINS, REPO, commit, git, load_module, write_files
 
-COPIES = {p: PLUGINS / p / "skills/_common/nataflow_sync.py" for p in ("analyst", "backend", "frontend", "quickdev")}
+COPIES = {p: PLUGINS / p / "skills/_common/nataflow_sync.py" for p in ("analyst", "backend", "frontend", "quickdev",
+                                                                     "fullstack")}
 COPIES["nataflow"] = PLUGINS / "nataflow/skills/create-artifact/scripts/nataflow_sync.py"
 WS = "11111111-2222-3333-4444-555555555555"
 URL = "https://nataflow.test/mcp"

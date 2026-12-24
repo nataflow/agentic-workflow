@@ -6,12 +6,13 @@ sekarang berbukti `<repo>/<path>:<baris>`, cakupan AC induk bertag sisi, endpoin
 commit (44 F2). Segelnya dibaca repo anak lewat salinan di tiket turunan (44 F4, F6).
 
     python3 contract.py state   [--all] [--root <dir>] [--json]
-    python3 contract.py new     --slug <slug> --title <judul> --ticket <TICKET.md> --be <repo> --fe <repo>
+    python3 contract.py new     --slug <slug> --title <judul> --ticket <TICKET.md> [--be <repo> --fe <repo>]
     python3 contract.py check   --kontrak <dir>
     python3 contract.py review  --kontrak <dir> --verdict PASS|BLOCKED --sidik <sidik>
     python3 contract.py approve --kontrak <dir>
     python3 contract.py reopen  --kontrak <dir>
     python3 contract.py cancel  --kontrak <dir>
+    python3 contract.py sync    --kontrak <dir> [--workspace <alias>] [--push]
 
 - `new`     — alokasikan dir kontrak dari templat (DRAFT); tiket sumber wajib READY bersegel, `--be`/`--fe` wajib repo
               berprofil `VALID` dengan peran itu. Baris `## Cakupan AC` diisi dari AC tiket sumber, tag sisinya diisi model.
@@ -21,6 +22,10 @@ commit (44 F2). Segelnya dibaca repo anak lewat salinan di tiket turunan (44 F4,
               Dipanggil sesudah jawaban eksplisit user.
 - `reopen`  — APPROVED/DRIFT → DRAFT; segel dan review dikosongkan. Tiket turunan menjadi basi (`delegate.py check`).
 - `cancel`  — DRAFT/APPROVED/DRIFT → CANCELLED atas keputusan user.
+- `sync`    — cermin task induk nataflow (44 F11) untuk kontrak APPROVED (`create`/`update`) atau kontrak pernah-APPROVED
+              yang dibatalkan (`cancelled`). Identitas `{"source":"fullstack","contract_key":<dir kontrak>}`; tiket turunan
+              menyimpan `contract_key` yang sama di metadata task-nya sebagai rujukan. Config `.claude/nataflow.json` di
+              root; tanpa config → SKIP. `--push` memanggil server langsung dan mencetak satu baris segmen.
 
 Keluaran `--json` selalu JSON. Exit 0 = PASS, 1 = ditolak atau FAIL.
 
@@ -39,8 +44,10 @@ from typing import Any, Dict, List, Optional, Tuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fullstack_lib as fl  # noqa: E402
 import kontrak_lib as kl  # noqa: E402
+import nataflow_sync as ns  # noqa: E402
 
 PREFIX = "CONTRACT"
+SOURCE = "fullstack"
 TEMPLATE = Path(__file__).resolve().parents[1] / "contract" / "templates" / "contract-template.md"
 STATUSES = ("DRAFT", "APPROVED", "CANCELLED")
 OPEN_STATES = ("DRAFT", "APPROVED", "DRIFT")
@@ -170,7 +177,14 @@ def cmd_new(root: Path, args: argparse.Namespace) -> int:
     ticket = args.ticket.strip().replace("\\", "/").removeprefix("./")
     status, note = kl.source_verdict(root, ticket)
     problems = [] if status == "PASS" else [note]
-    problems += repo_problems(root, args.be, args.fe)
+    be, fe = args.be.strip().strip("/"), args.fe.strip().strip("/")
+    if status == "PASS" and not (be and fe):          # tiket fullstack sudah menyebut repo-nya
+        tfm, _ = kl.split_frontmatter(kl.read_doc(root / ticket)[0] or "")
+        be, fe = be or str(tfm.get("be") or "").strip("/"), fe or str(tfm.get("fe") or "").strip("/")
+    if status == "PASS" and not (be and fe):
+        problems.append("`--be` dan `--fe` wajib untuk tiket analyst (tiket fullstack membawanya sendiri)")
+    elif status == "PASS":
+        problems += repo_problems(root, be, fe)
     if problems:
         return fail(args.json, problems)
     acs = kl.source_acs(root, ticket)
@@ -190,8 +204,8 @@ def cmd_new(root: Path, args: argparse.Namespace) -> int:
         return fail(args.json, [f"`{rel}` sudah ada — tunggu satu menit atau pilih slug lain"])
     text = (kl.normalize_text(TEMPLATE.read_text(encoding="utf-8"))
             .replace("{{slug}}", slug).replace("{{created}}", created).replace("{{title}}", title)
-            .replace("{{ticket}}", ticket).replace("{{be}}", args.be.strip().strip("/"))
-            .replace("{{fe}}", args.fe.strip().strip("/")).replace("{{ac}}", ac_block(acs)))
+            .replace("{{ticket}}", ticket).replace("{{be}}", be).replace("{{fe}}", fe)
+            .replace("{{ac}}", ac_block(acs)))
     write(root, rel, text)
     emit(args.json, {"status": "PASS", "kontrak": rel, "path": f"{rel}/{kl.CONTRACT_FILE}", "acs": sorted(acs)},
          f"{PREFIX} NEW: {rel}/{kl.CONTRACT_FILE} (DRAFT) · {len(acs)} AC dari {ticket}")
@@ -378,7 +392,7 @@ def cmd_reopen(root: Path, args: argparse.Namespace) -> int:
     write(root, rel, kl.set_fields(text, status="DRAFT", approved_seal="-", approved_seal_norm="-", approved_at="-",
                                    review="-", reopened=kl.int_field(fm, "reopened") + 1))
     warn = ("tiket turunan yang membawa segel lama menjadi basi — sesudah disetujui ulang, jalankan "
-            "`delegate.py check` dan buka ulang tiket turunan lewat `ticket.py reopen` di repo masing-masing")
+            "`fullstack:delegate`: tiket basi dibatalkan di repo-nya dan dibuat ulang dari kontrak baru")
     emit(args.json, {"status": "PASS", "kontrak": rel, "warnings": [warn] if info["approvals"] else []},
          f"{PREFIX} REOPEN: {rel} → DRAFT" + (f"\n  PERINGATAN: {warn}" if info["approvals"] else ""))
     return 0
@@ -397,6 +411,91 @@ def cmd_cancel(root: Path, args: argparse.Namespace) -> int:
     return 0
 
 
+# ------------------------------------------------------------------ sync (44 F11)
+
+def sync_build(root: Path, args: argparse.Namespace, config: Dict[str, Any]
+               ) -> Tuple[Optional[Dict[str, Any]], List[str], str]:
+    rel, text, problems = load(root, args.kontrak)
+    if problems:
+        return None, problems, ""
+    workspace_id, choices, problems = ns.choose_workspace(config, args.workspace)
+    if problems:
+        return None, problems, ""
+    info = classify(root, rel)
+    ident = {"source": SOURCE, "contract_key": rel}
+    lookup = {"metadata": ns.compact(ident)}
+    if info["state"] == "DIBATALKAN" and info["approvals"] > 0:
+        payload = {"status": "PASS", "enabled": True, "url": config["url"], "contract_key": rel, "lookup": lookup,
+                   "task_status": ns.task_status("cancelled")}
+        return payload, [], f"SYNC PASS: {rel} DIBATALKAN · task induk menjadi cancelled"
+    if info["state"] != "APPROVED":
+        return None, [f"{rel} {info['state']} — hanya kontrak APPROVED (atau pernah APPROVED lalu dibatalkan) yang "
+                      f"disinkronkan"], ""
+    fm, body = kl.split_frontmatter(text)
+    repo = config.get("repo") or root.name
+    card = body.strip()
+    task = ns.task_args(config, workspace_id, ident, repo, info["title"], card)
+    meta = dict(ident, repo=repo, slug=fm.get("slug", ""), kind=kl.CONTRACT_KIND, be=info["be"], fe=info["fe"],
+                ticket_source=info["ticket_source"], approved_seal=info["approved_seal"],
+                reopened=kl.int_field(fm, "reopened"))
+    task["create"]["metadata"] = ns.compact(meta)
+    payload = {"status": "PASS", "enabled": True, "url": config["url"], "contract_key": rel,
+               **ns.workspace_fields(workspace_id, choices), "lookup": task["lookup"], "create": task["create"],
+               "update": {"title": info["title"], "description": card, "metadata": task["create"]["metadata"]}}
+    if (fm.get("integrasi") or "") == "SELESAI":           # ditutup `delegate.py close` (44 F12)
+        payload["done"] = ns.task_status("done")
+    where = ("pilih: " + ", ".join(c["alias"] for c in choices)) if choices else workspace_id or "-"
+    return payload, [], f"SYNC PASS: {rel} · server {config['url']} · workspace {where}"
+
+
+def sync_push(session: Any, payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Cari task induk lewat `lookup`, lalu buat, perbarui, atau batalkan; task kembar berhenti sebelum tool tulis."""
+    from nataflow_client import as_list
+    found = as_list(session.call_json("list_task", payload["lookup"], read=True), "tasks", "data")
+    if len(found) > 1:
+        return ns.push_fail([f"{len(found)} task ber-contract_key sama ("
+                             + ", ".join(f"#{t.get('code') or t.get('id')}" for t in found) + ")"])
+    if "task_status" in payload:
+        if not found:
+            return {"status": "PASS", "outcome": "dilewati (task belum ada)"}
+        row, target = found[0], payload["task_status"]
+        code = row.get("code") or row.get("id")
+        if row.get("status") not in target["from"]:
+            return {"status": "PASS", "outcome": f"dilewati (task {row.get('status')} #{code})"}
+        session.call_json("update_task_status", {"task_id": row["id"], "status": target["status"]})
+        return {"status": "PASS", "outcome": f"dibatalkan #{code}"}
+    if found:
+        row, verb = session.call_json("update_task", dict(payload["update"], task_id=found[0]["id"])), "diperbarui"
+    elif payload.get("workspace_choices"):
+        return ns.push_choose(payload["workspace_choices"])
+    else:
+        row, verb = session.call_json("create_task", payload["create"]), "dibuat"
+    code = row.get("code") or row.get("id")
+    done = payload.get("done")
+    if done and row.get("id") and (found[0] if found else row).get("status", "todo") in done["from"]:
+        session.call_json("update_task_status", {"task_id": row["id"], "status": done["status"]})
+        verb += ", done"
+    return {"status": "PASS", "outcome": f"{verb} #{code}"}
+
+
+def cmd_sync(root: Path, args: argparse.Namespace) -> int:
+    config, problems = ns.load_config(root)
+    payload, line = None, ""
+    if not problems and config is not None:
+        payload, problems, line = sync_build(root, args, config)
+    if args.push:
+        result = (ns.push_fail(problems) if problems else {"status": "SKIP"} if config is None
+                  else ns.run_push(root, config, lambda s: sync_push(s, payload)))
+        segment = "nataflow " + (result["outcome"] if result["status"] == "PASS" else ns.push_segment(result, ""))
+        return ns.emit_push(result, args.json, segment)
+    if problems:
+        return ns.emit_fail(args.json, "SYNC", problems)
+    if config is None:
+        return ns.emit_skip(args.json, "SYNC")
+    ns.emit(payload, args.json, line)
+    return 0
+
+
 # ------------------------------------------------------------------ CLI
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -409,13 +508,18 @@ def main(argv: Optional[List[str]] = None) -> int:
     s.add_argument("--slug", required=True)
     s.add_argument("--title", required=True)
     s.add_argument("--ticket", required=True, help="TICKET.md READY relatif root (analyst atau fullstack)")
-    s.add_argument("--be", required=True, help="dir repo backend relatif root")
-    s.add_argument("--fe", required=True, help="dir repo frontend relatif root")
+    s.add_argument("--be", default="", help="dir repo backend relatif root; default dari tiket fullstack")
+    s.add_argument("--fe", default="", help="dir repo frontend relatif root; default dari tiket fullstack")
     subs.append(s)
     for name in ("check", "approve", "reopen", "cancel"):
         s = sub.add_parser(name)
         s.add_argument("--kontrak", required=True)
         subs.append(s)
+    s = sub.add_parser("sync")
+    s.add_argument("--kontrak", required=True)
+    s.add_argument("--workspace", default="", help="alias `workspaces` tujuan task baru")
+    s.add_argument("--push", action="store_true", help="kirim langsung ke server lewat MCP key lokal")
+    subs.append(s)
     s = sub.add_parser("review")
     s.add_argument("--kontrak", required=True)
     s.add_argument("--verdict", required=True, choices=("PASS", "BLOCKED"))
@@ -433,7 +537,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         emit(args.json, {"status": "PASS", "kontrak": [], "note": problem}, f"{PREFIX} STATE: {problem}")
         return 0
     return {"state": cmd_state, "new": cmd_new, "check": cmd_check, "review": cmd_review, "approve": cmd_approve,
-            "reopen": cmd_reopen, "cancel": cmd_cancel}[args.cmd](root, args)
+            "reopen": cmd_reopen, "cancel": cmd_cancel, "sync": cmd_sync}[args.cmd](root, args)
 
 
 if __name__ == "__main__":

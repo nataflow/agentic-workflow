@@ -165,6 +165,16 @@ skeletons), `dispatcher/` (prompts used to dispatch subagents), `scripts/`, and 
   in `.fullstack/abaikan` (gitignore-style patterns) are skipped by every script. `fullstack_lib.py` copies
   `SKIP_DIRS`/`STACKS` from backend `hooks/detect.py` (a test asserts equality), and `tests/fullstack/
   test_profile_anchor_21.py` pins the backend/frontend profile-template anchors the parser reads. No hooks.
+  Step 44 adds cross-repo work before BRD/PRD removal: `fullstack:lead` routes from disk state, `fullstack:ticket`
+  (`tiket.py`, `.fullstack/tickets/`) writes a clear FE+BE ticket, `fullstack:contract` (`contract.py`,
+  `.fullstack/kontrak/`) seals a BE+FE `CONTRACT.md` after `contract-reviewer` PASS on the current sidik, and
+  `fullstack:delegate` (`delegate.py check|status|close`) splits it into one ticket per repo via
+  `backend:ticket`/`frontend:ticket` delegation mode (`ticket.py new --kontrak --induk-ac`, copy `CONTRACT.md` +
+  `contract_seal`, AC cap 10). The contract blocks are test-pinned identical in both `ticket.py` and
+  `precondition_lib.contract_copy_problem`; `kontrak_lib.py` copies `ticket_seal`/`ticket_seal_norm`. A delegated
+  ticket holds PRD back for the contract's endpoints and rules (B4 extension) and skips the frontend API-readiness
+  question. The contract is mirrored as the nataflow parent task (`{"source":"fullstack","contract_key":…}`); child
+  tickets carry `contract_key` in metadata until nataflow has subtasks.
 
 Repo profiles are per plugin: `.claude/profile/backenddev/` and `.claude/profile/frontenddev/`
 (`index.json` + fixed set of `.md` files; see `BE_PROFILE_MD`/`FE_PROFILE_MD` in `tests/conftest.py`).
@@ -175,7 +185,7 @@ Streamable HTTP itself through `skills/_common/nataflow_client.py`, printing one
 content never enters the model's context. `.claude/nataflow.json` (committed) carries the required `url`;
 the MCP key lives in `.claude/nataflow.local.json`, which `nataflow_sync.load_key` refuses unless git ignores
 it (non-git roots are allowed). `nataflow_sync.py` and `nataflow_client.py` are byte-identical in
-`analyst`/`backend`/`frontend`/`quickdev` `skills/_common/` and `nataflow/skills/create-artifact/scripts/`
+`analyst`/`backend`/`frontend`/`quickdev`/`fullstack` `skills/_common/` and `nataflow/skills/create-artifact/scripts/`
 (tests assert it); `tests/nataflow_fake.py` is the fake MCP server the push tests run against.
 
 Taskdir docs live outside git (step 24): `skills/_common/docs_git.py` writes the self-ignoring marker

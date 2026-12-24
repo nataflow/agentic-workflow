@@ -1,11 +1,12 @@
 # Alur Plugin `fullstack`
 
-> Plugin `fullstack` (v0.3.0, `src/plugins/fullstack/.claude-plugin/plugin.json`) memetakan dan menelusuri aplikasi
+> Plugin `fullstack` (v0.4.0, `src/plugins/fullstack/.claude-plugin/plugin.json`) memetakan dan menelusuri aplikasi
 > dari root multi-repo: folder non-git berisi repo (`wms/{api,frontend}`) atau proyek berisi repo
-> (`company/{wms,erp}/{api,frontend}`). Satu skill (`explore`) dan tiga subagent (`repo-scout`, `backend-explorer`,
-> `frontend-explorer`). Kebenaran dijaga
-> skrip stdlib di `skills/_common/`; prosa skill hanya mengarahkan. Tanpa hook, tanpa commit, read-only terhadap repo
-> anak.
+> (`company/{wms,erp}/{api,frontend}`), dan sejak Langkah 44 menyiapkan kerja lintas BE+FE: tiket fullstack, kontrak
+> BE+FE bersegel, dan delegasi satu tiket per repo. Lima skill (`explore`, `lead`, `ticket`, `contract`, `delegate`)
+> dan empat subagent (`repo-scout`, `backend-explorer`, `frontend-explorer`, `contract-reviewer`). Kebenaran dijaga
+> skrip stdlib di `skills/_common/`; prosa skill hanya mengarahkan. Tanpa hook, tanpa commit, tanpa menulis kode di
+> repo anak; satu-satunya tulisan di repo anak adalah tiket turunan, lewat skill tiket plugin repo itu.
 
 ## Peta Komponen
 
@@ -23,6 +24,17 @@
 | Subagent `repo-scout` | `agents/repo-scout.md` | read-only, haiku, kuota 10 pemanggilan; satu repo per dispatch; balikan `## Repo Scout` |
 | Subagent `backend-explorer` | `agents/backend-explorer.md` | read-only (`Read`, `Grep`, `Glob`), sonnet, kuota 20/40; alur di dalam satu repo BE; balikan `## Alur Explorer` |
 | Subagent `frontend-explorer` | `agents/frontend-explorer.md` | read-only (`Read`, `Grep`, `Glob`), sonnet, kuota 20/40; alur di dalam satu repo FE; balikan `## Alur Explorer` |
+| Skill `lead` | `skills/lead/SKILL.md` | rute kerja lintas BE+FE dari keadaan disk, status, penutupan integrasi (44 F12) |
+| Skill `ticket` | `skills/ticket/SKILL.md` | tiket teknis FE+BE yang jelas; bukti dari explorer; persetujuan sekali |
+| Skill `contract` | `skills/contract/SKILL.md` | kontrak BE+FE dari tiket READY; reviewer atas sidik; persetujuan user (44 F2–F5) |
+| Skill `delegate` | `skills/delegate/SKILL.md` | satu tiket per repo lewat `backend:ticket`/`frontend:ticket` mode delegasi; cermin induk (44 F6, F7, F11) |
+| Dispatch reviewer | `skills/contract/dispatcher/reviewer.md` | slot `root`, `kontrak`, `be`, `fe`, `ticket_source`, `sidik`, `round` |
+| Subagent `contract-reviewer` | `agents/contract-reviewer.md` | read-only, sonnet, 25 pemanggilan kode; vonis PASS/BLOCKED bergema sidik |
+| Kontrak | `skills/_common/contract.py` | `state`, `new`, `check`, `review`, `approve`, `reopen`, `cancel`, `sync` |
+| Delegasi | `skills/_common/delegate.py` | `check` (keterpikulan AC per sisi), `status`, `close` |
+| Tiket fullstack | `skills/_common/tiket.py` | `state`, `new`, `check`, `approve`, `reopen`, `cancel` |
+| Pustaka kontrak | `skills/_common/kontrak_lib.py` | segel (salinan `ticket_seal`/`ticket_seal_norm` repo), frontmatter, seksi, AC bertag, bukti lintas repo |
+| Sinkron | `skills/_common/nataflow_sync.py`, `nataflow_client.py` | salinan byte-identik pustaka sinkron plugin lain |
 
 **Turunan `code-explorer` (23 K12).** `backend-explorer` diadaptasi dari `src/plugins/backend/agents/code-explorer.md`
 dan `frontend-explorer` dari `src/plugins/frontend/agents/code-explorer.md`. Yang diambil: investigasi dua tahap,
@@ -58,6 +70,24 @@ pendispatch, dan jalur profil absen. Mengubah angka jendela di sumber berarti me
  │       └─ ringkasan alur + path laporan; penerima panggilan ke repo lain → TELUSUR
 ```
 
+### Kerja lintas BE+FE (Langkah 44)
+
+```
+/fullstack:lead ── delegate.py status + tiket.py state ──→ satu rute
+ ├─ permintaan bisnis ──→ analyst:intake di root ──→ analyst/tickets/…/TICKET.md READY
+ ├─ permintaan teknis jelas ──→ fullstack:ticket ──→ tiket.py new/check/approve ──→ .fullstack/tickets/…/TICKET.md READY
+ ├─ tiket READY ──→ fullstack:contract
+ │   ├─ contract.py new (AC tiket → ## Cakupan AC) ──→ explorer BE + FE paralel ──→ isi kontrak
+ │   ├─ contract.py check ──→ sidik ──→ contract-reviewer ──→ contract.py review (≤ 3 ronde)
+ │   └─ AskUserQuestion ──→ contract.py approve (APPROVED bersegel)
+ ├─ kontrak APPROVED ──→ fullstack:delegate
+ │   ├─ delegate.py check ──→ belum per sisi + argumen --kontrak/--induk-ac
+ │   ├─ backend:ticket / frontend:ticket mode delegasi (cwd = repo) ──→ salinan CONTRACT.md + contract_seal
+ │   ├─ delegate.py check PASS ──→ contract.py sync --push (task induk)
+ │   └─ arahan: <be> → /backend:tech-lead, <fe> → /frontend:lead (paralel, sesi repo)
+ └─ semua taskdir ber-REPORT ──→ konfirmasi user ──→ delegate.py close ──→ contract.py sync (task induk done)
+```
+
 ## Artefak & Siklus Status
 
 | Artefak | Lokasi | Penulis | Siklus |
@@ -67,6 +97,9 @@ pendispatch, dan jalur profil absen. Mengubah angka jendela di sumber berarti me
 | laporan `ALUR` | sama, frontmatter `jalur: ALUR` dan `kedalaman` | `explore.py new --jalur ALUR` (kerangka), skill (isi) | sama; `seam` menolaknya. Laporan tanpa `jalur` dibaca sebagai `TELUSUR` |
 | `layanan.json` | `<root>/.fullstack/` | `explore.py layanan set/hapus` | bertambah tiap konfirmasi user |
 | `abaikan` | `<root>/.fullstack/` | `workspace.py abaikan tambah/hapus` atau user | dibaca semua skrip; yang dikecualikan tidak di-scan dan tercatat di `PETA.md` `## Dikecualikan` |
+| tiket fullstack | `<root>/.fullstack/tickets/<YYMMDDhhmm>-<slug>/TICKET.md` | `tiket.py` | DRAFT → READY (segel) → DRIFT bila disunting; reopen → DRAFT; CANCELLED |
+| kontrak | `<root>/.fullstack/kontrak/<YYMMDDhhmm>-<slug>/CONTRACT.md` | `contract.py` | DRAFT → (`review: PASS@<sidik>`) → APPROVED (segel) → DRIFT bila disunting; reopen → DRAFT; `integrasi: SELESAI` lewat `delegate.py close`; CANCELLED |
+| tiket turunan | `<repo>/<backenddev\|frontenddev>/tickets/…/{TICKET,CONTRACT}.md` | `ticket.py new --kontrak` plugin repo | keadaan tiket repo; dari root: `BASI` bila `contract_seal` ≠ segel kontrak sekarang, `DRIFT` bila salinan disunting |
 
 Status profil per repo (`scan`): `VALID`, `INVALID_JSON`, `TIDAK_SAH` (JSON sah, `stack` kosong atau `plugin` milik
 lain), `LEGACY` (lokasi lama), atau tanpa profil. Profil `VALID` dengan lebih dari 50 commit `source_root` sejak
@@ -93,12 +126,19 @@ BE dalam lingkup kecuali dirinya. Target pasti hanya dari `layanan.json` atau FE
 
 ## Handoff Lintas Plugin
 
-- **Masuk**: tidak ada; dipanggil user atau model di root multi-repo.
+- **Masuk**: dipanggil user atau model di root multi-repo. Tiket analyst READY di `<root>/analyst/tickets/` menjadi
+  `ticket_source` `fullstack:contract`.
+- **Keluar ke repo (Langkah 44)**: `fullstack:delegate` memanggil `backend:ticket`/`frontend:ticket` mode delegasi
+  dengan cwd repo; tiket READY-nya diterima `ticket_source` `backend:tech-lead`/`frontend:lead`
+  (`precondition_lib.contract_copy_problem`, identik di kedua plugin). Backend menahan PRD untuk endpoint dan aturan
+  di salinan kontrak (`chain-rules.md` 1.2, `entry-rules.md` 1A); frontend melewati pertanyaan kesiapan API
+  (`permintaan-baru.md` Phase 7) dan `frontend:contract` menyalin endpoint kontrak.
 - **Keluar**: `## Arahan Lanjut` laporan — `cd <repo>` lalu `backend:tech-lead`/`frontend:lead` untuk perubahan kode,
   `<plugin>:profile` untuk profil yang tidak ada, rusak, atau tertinggal. Tidak ada pemanggilan otomatis.
 - **Gerbang engineer**: di root satu proyek, `hooks/detect.py` backend/frontend mengenali root multi-repo dan hanya
   menunjuk repo miliknya beserta `/fullstack:explore` untuk semua pemahaman kode repo anak, dengan catatan bahwa
-  subagent `Explore`/`general-purpose` bawaan tidak dipakai (23 L5); di root multi-proyek keduanya diam.
+  subagent `Explore`/`general-purpose` bawaan tidak dipakai (23 L5), serta `/fullstack:lead` untuk kerja lintas BE+FE
+  (44); di root multi-proyek keduanya diam.
 
 ## Titik Gagal & Pemulihan
 
@@ -119,3 +159,9 @@ BE dalam lingkup kecuali dirinya. Target pasti hanya dari `layanan.json` atau FE
 | Jahitan diketik tangan | check 4 `FAIL` | `explore.py seam --write` |
 | Rujukan tanpa awalan repo / baris di luar berkas | check 3 `FAIL` | tambah awalan `<repo>/`, koreksi dari balikan scout |
 | `check` FAIL sesudah 3 putaran | laporan dibiarkan | sebut check yang gagal ke user; laporan tidak dinyatakan selesai |
+| Tiket sumber kontrak disunting/dibuka ulang | `contract.py check` FAIL "tiket sumber" | bereskan tiket di pemiliknya, lalu sesuaikan `## Cakupan AC` |
+| Reviewer menilai isi lama | `contract.py review` FAIL "berubah sesudah dikirim" | `check` ulang, dispatch dengan sidik baru |
+| Kontrak disunting sesudah APPROVED | `state` DRIFT | `contract.py reopen`, review dan approve ulang |
+| Kontrak disetujui ulang sesudah delegasi | `delegate.py check` FAIL, tiket `BASI` | batalkan tiket basi di repo-nya, delegasi ulang |
+| Salinan kontrak di repo disunting | tiket `DRIFT`; `ticket_source` FAIL | batalkan tiket, delegasi ulang dari kontrak root |
+| `close` sebelum semua taskdir ber-REPORT | `delegate.py close` FAIL | selesaikan rantai repo yang tertinggal |

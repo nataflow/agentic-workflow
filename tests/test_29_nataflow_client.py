@@ -4,7 +4,8 @@ import pytest
 from conftest import PLUGINS, load_module
 from nataflow_fake import KEY, FakeMCP, ToolError
 
-COPIES = [PLUGINS / p / "skills/_common/nataflow_client.py" for p in ("analyst", "backend", "frontend", "quickdev")] + [
+COPIES = [PLUGINS / p / "skills/_common/nataflow_client.py" for p in ("analyst", "backend", "frontend", "quickdev",
+                                                                         "fullstack")] + [
     PLUGINS / "nataflow/skills/create-artifact/scripts/nataflow_client.py"]
 
 
