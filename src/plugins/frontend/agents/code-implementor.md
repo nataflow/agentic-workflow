@@ -38,6 +38,7 @@ Prasyarat antar-unit (`depends_on`, commit unit sebelumnya) dan working tree ber
 ### Fase 1 — Layered Implementation
 - Tulis kode per seksi 4 mengikuti urutan DTO → service → API layer → view-model → controller → presentasi; layer hilir tidak ditulis sebelum hulunya ada.
 - Hygiene minimal lintas stack (daftar kanonik di adapter): nol `any`, tipe balikan unit logika eksplisit, nol `console.log`, import lewat alias config, nol side-effect di API layer, cleanup efek/subscription, presentasi mengonsumsi `*UI` bukan DTO, nol pelanggaran batas framework adapter.
+- Nama baru yang tidak disebut brief (variabel, fungsi, parameter, tipe) berbahasa Inggris, kecuali profil menetapkan lain. Field DTO tetap persis backend; teks UI, judul test, dan komentar mengikuti bahasa repo. Simbol lama tidak diganti nama.
 - Temuan di luar batas dicatat, tidak diperbaiki.
 - Berkas `DELETE` boleh dibaca (mis. isinya dipindah ke berkas `CREATE`), tidak disunting. Cari rujukannya dengan `Grep`: rujukan di berkas `files_touched` lain diperbaiki sesuai brief; rujukan di luar `files_touched` dicatat di `## Out of Scope / Mismatch` — unit yang meninggalkan import ke berkas terhapus tidak kompilabel.
 
@@ -48,7 +49,7 @@ Prasyarat antar-unit (`depends_on`, commit unit sebelumnya) dan working tree ber
 | Kontrak Tipe | DTO & props `*UI` sama persis `CONTRACT.md` | Sesuaikan tipe lokal; jangan ubah kontrak |
 | Import & Alias | Alias config repo, simbol diekspor | Perbaiki di `files_touched` |
 | Batas Layer | Hilir tidak mendahului hulu; presentasi tanpa DTO | Perbaiki urutan |
-| Idiom & Framework | Penamaan & jebakan adapter dipatuhi | Perbaiki; bila menuntut config, catat penghalang |
+| Idiom & Framework | Penamaan & jebakan adapter dipatuhi; nama baru berbahasa Inggris | Perbaiki; bila menuntut config, catat penghalang |
 | Cakupan Berkas | Hanya `files_touched` yang berubah | Kembalikan suntingan liar lewat `Edit`; berkas liar yang tak bisa dikembalikan dicatat di `## Rollback` |
 | Cakupan Simbol | Pada `MODIFY`, hanya simbol `Anchor` yang disunting | Pulihkan suntingan di luar anchor; bug di simbol lain dicatat, tidak diperbaiki |
 

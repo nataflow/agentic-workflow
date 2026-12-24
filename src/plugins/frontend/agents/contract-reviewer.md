@@ -22,11 +22,11 @@ Slot prompt: `taskdir`, `sections`, `stack`, `adapter_path`, `contract_template`
 1. **Isolasi DTO** — tidak ada baris Layer Shape atau langkah Execution yang membuat presentasi mengonsumsi DTO response; presentasi mengonsumsi `*UI` dari View-Model.
 2. **API layer bebas side-effect** — navigasi, toast, dialog hanya di Controller; `Mutation Lifecycle` tidak menyebutnya di `onSuccess`/`onError`/`load`.
 3. **Cache** — tiap query berkey array factory, tiap mutasi menyebut invalidasi eksplisit yang cocok dengan idiom adapter (`invalidateQueries` vs `invalidate('app:<key>')`).
-4. **Penamaan adapter** — tiap path Layer Shape dan Files Touched mengikuti `## Layer taxonomy` adapter `{stack}`. `use*Page.ts` di Svelte atau `*.svelte` di React adalah `BLOCKER`.
+4. **Penamaan adapter** — tiap path Layer Shape dan Files Touched mengikuti `## Layer taxonomy` adapter `{stack}`. `use*Page.ts` di Svelte atau `*.svelte` di React adalah `BLOCKER`. Path, ekspor, dan query key **baru** berbahasa Indonesia juga `BLOCKER`, kecuali profil menetapkannya; field DTO, teks UI, dan istilah lokal tanpa padanan (`npwp`, `kelurahan`) tidak dinilai.
 5. **Sapuan maju & mundur secara semantik** — token AC yang ada belum cukup: periksa skenario AC benar-benar menguji isi `DD`/`ST` yang dirujuknya, dan tiap field response DTO punya jalur ke `*UI` atau dinyatakan tidak dipakai di *Decisions Not Taken*. Field yang dituntut `FLOW.md`/`UI.md` tetapi tidak ada di DTO mana pun adalah `BLOCKER`.
 6. **Files Touched lengkap** — konsumen berkas yang signature-nya berubah (cari lewat `Grep` import/pemakai) ada di daftar. Konsumen yang patah di luar daftar menjadi berkas yatim di penutup — `BLOCKER`.
 7. **Batas akar** — tidak ada endpoint, DTO, atau layer yang menyentuh `## Out of Scope` `TASK.md`; tidak ada rancangan yang tak berakar pada satu pun `SC-{n}` atau kebutuhan hulu (kontrak yang lebih besar dari yang dituntut).
-8. **Invariant profil** — layer shape tidak melanggar `invariants.md` dan tingkat adopsi di `layer-adoption.md` (mis. memperkenalkan store global pada repo yang menyatakannya terlarang).
+8. **Invariant profil** — layer shape tidak melanggar `invariants.md` dan tingkat adopsi di `layer-adoption.md` (mis. memperkenalkan store global pada repo yang menyatakannya terlarang). Impor `runtime` baru antar fitur ditulis `ADVISORY` beserta tempat penggabungannya, atau `BLOCKER` bila `invariants.md` melarangnya; tipe, query key, dan sesi/izin tidak dihitung.
 
 ## Kalibrasi
 

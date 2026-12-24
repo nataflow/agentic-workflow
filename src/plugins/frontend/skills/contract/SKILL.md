@@ -23,7 +23,7 @@ user-invocable: false
 
 - `taskdir` — string — `[REQUIRED]` — taskdir aktif.
 - `feature_name` — string — `[REQUIRED]` — modul/fitur yang dirancang.
-- `tier_architecture_mode` — string — default `"strict_5_tier"` — `strict_5_tier` | `colocated_controller_vm` | `service_only`; pilihan akhir tetap keputusan user di Phase 4.
+- `tier_architecture_mode` — string — default `"strict_5_tier"` — `strict_5_tier` | `colocated_controller_vm` | `without_controller` | `service_only`; pilihan akhir tetap keputusan user di Phase 4.
 - `query_key_factory_prefix` — string — default `""` — nama konstanta factory key (misal `ORDER_KEYS`).
 
 ## Workflow
@@ -48,11 +48,14 @@ Periksa HTTP client bersama, konvensi query key factory, dan tingkat adopsi View
 
 ### Phase 3 — Layer Shape 5-Tier
 
-Rancang DTO → Service → API layer → View-Model → Controller → Presentation mengacu `references/layer-patterns.md`, dengan path dan penamaan dari `## Layer taxonomy` adapter. Satu tanggung jawab per layer; presentasi hanya memanggil Controller.
+Rancang DTO → Service → API layer → View-Model → Controller → Presentation mengacu `references/layer-patterns.md`, dengan path dan penamaan dari `## Layer taxonomy` adapter. Satu tanggung jawab per layer; presentasi hanya memanggil Controller, kecuali layar yang di Phase 4 dipilih tanpa Controller.
+
+- **Batas modul** (`references/layer-patterns.md` bagian 4): kode baru tidak mengimpor kode `runtime` fitur lain; layar penggabung ditempatkan di lapisan penggabung menurut `structure.md` profil.
+- **Penamaan** (bagian 5): path, ekspor, dan query key baru berbahasa Inggris; field DTO tetap persis backend. Ketetapan profil menang atas keduanya.
 
 ### Phase 4 — Opsi Arsitektur
 
-Tawarkan 2–3 opsi (Strict 5-Layer · Colocated Controller & View-Model · Shared Service/Store yang sudah ada) beserta trade-off, rekomendasikan satu, dan minta keputusan user lewat `AskUserQuestion` sebelum menulis berkas. Opsi yang ditolak masuk *Decisions Not Taken*.
+Tawarkan 2–3 opsi (Strict 5-Layer · Colocated Controller & View-Model · Tanpa Controller untuk layar sederhana · Shared Service/Store yang sudah ada) beserta trade-off, rekomendasikan satu menurut kebutuhan layar (`references/layer-patterns.md` bagian 4, *Kapan Controller dibutuhkan*), dan minta keputusan user lewat `AskUserQuestion` sebelum menulis berkas. Opsi yang ditolak masuk *Decisions Not Taken*.
 
 ### Phase 5 — Tulis Draft & Review Independen
 

@@ -1,6 +1,6 @@
 # Layer Patterns & Architecture Rules Reference
 
-Panduan arsitektur layer frontend 5-tier (Presentation, Controller, View-Model, API layer, Service/DTO), tanggung jawab dan ekspor tiap layer, spesifikasi platform, dan katalog anti-pattern untuk skill `frontend:contract`. Penamaan berkas, letak direktori, dan potongan kode idiomatik per stack **tidak** ditulis di sini — rumahnya `## Layer taxonomy` pada adapter `skills/profile/stacks/<stack-id>.md` (relatif root plugin).
+Panduan arsitektur layer frontend 5-tier (Presentation, Controller, View-Model, API layer, Service/DTO), tanggung jawab dan ekspor tiap layer, spesifikasi platform, katalog anti-pattern, standar skala dan batas modul (bagian 4), serta penamaan (bagian 5) untuk skill `frontend:contract` dan `frontend:arch-review`. Penamaan berkas, letak direktori, dan potongan kode idiomatik per stack **tidak** ditulis di sini — rumahnya `## Layer taxonomy` pada adapter `skills/profile/stacks/<stack-id>.md` (relatif root plugin).
 
 ---
 
@@ -76,3 +76,35 @@ Dibaca dari `## Layer taxonomy` dan `## UI & navigation surface` adapter; ringka
 | **Raw String Query Keys** | Tabrakan cache dan kegagalan invalidasi data | Gunakan query key factory array terpusat |
 | **Component Self-Fetching** | Anak komponen memicu cascade network waterfall | Angkat query ke Controller layar |
 | **Cross-Stack Idiom** | Berkas bernama pola stack lain tidak dikenali router/compiler repo | Ikuti `## Layer taxonomy` adapter `stack` profil |
+
+---
+
+## 4. Skala & Batas Modul
+
+Skala repo menentukan **batas antar modul**; kompleksitas layar menentukan **jumlah lapisan di dalam fitur**. Keduanya diputuskan terpisah. Bagian ini mengisi yang belum diputuskan repo: `structure.md`, `layer-adoption.md`, dan `invariants.md` profil selalu menang.
+
+Arah impor di semua skala: `rute → (pages) → features → shared`. `shared/` tidak mengimpor lapisan di atasnya dan tidak memuat pengetahuan domain.
+
+| Skala | Petunjuk | Batas modul | Lapisan per fitur |
+|---|---|---|---|
+| `small` | 1–3 fitur, satu atau dua developer | folder fitur; subfolder per lapisan atau berkas datar bersuffix peran sama-sama sah | 4 (tanpa Controller), 5 untuk layar kompleks |
+| `medium` | ±4–15 fitur, ada layar yang menggabungkan fitur | + lapisan penggabung `pages/`, fitur tidak saling impor, batas dijaga lint | 4 atau 5 menurut layar |
+| `large` | lebih dari satu aplikasi atau tim berbagi kode | + paket per domain (`packages/domain-<nama>`) dengan API publik `index.ts`; aplikasi memuat rute dan `pages/` | sama dengan `medium` |
+
+**Impor antar fitur.** Kode baru tidak mengimpor kode `runtime` fitur lain. Yang boleh: tipe, query key untuk invalidasi, dan fondasi sesi/izin. Layar yang menggabungkan beberapa fitur dirangkai di lapisan penggabung; util dan pembuat URL yang dipakai lintas fitur tinggal di `shared/`. Repo yang sudah saling impor tidak dirombak sebagai efek samping satu fitur: ikuti polanya, catat di *Decisions Not Taken*, dan ajukan perapiannya sebagai kerja terpisah.
+
+**Letak lapisan penggabung.** `src/pages/` (SPA Vite), `src/lib/pages/` (SvelteKit), `src/screens/` (React Native). Di Next.js **dilarang** `src/pages/` atau `pages/`: nama itu dibaca sebagai Pages Router; pakai `src/views/`. Folder ini berbeda dari `features/<feat>/pages/`, yang berisi layar milik satu fitur.
+
+**Kapan Controller dibutuhkan** — salah satu cukup: state yang saling memengaruhi (filter, pagination, modal), lebih dari satu query atau mutasi, atau logika yang perlu diuji tanpa render. Tanpa itu, komponen halaman (bukan komponen anak dan bukan berkas rute) boleh memanggil API layer dan View-Model langsung. View-Model dan API layer tidak pernah dihilangkan. Repo yang profilnya mewajibkan Controller di semua layar tetap mengikutinya.
+
+---
+
+## 5. Penamaan
+
+Nama yang ditulis di kode berbahasa Inggris: berkas, folder, variabel, fungsi, parameter, tipe, komponen, konstanta, dan query key. Segmen URL juga berbahasa Inggris, kecuali rute yang sudah ada atau `FLOW.md` yang disetujui menyatakan lain.
+
+**Tidak berlaku** untuk teks UI, `aria-label`, pesan galat, judul test, komentar, dan slug commit; field DTO, yang harus sama persis dengan backend (`nama_pelanggan` tetap di DTO, View-Model memetakannya ke `customerName`); serta istilah lokal tanpa padanan pas (`npwp`, `nik`, `kelurahan`).
+
+- **Satu konsep, satu nama.** Pakai kata yang sudah dipakai repo untuk konsep itu; `order` dan `pesanan` di repo yang sama membuat pencarian kode tidak lengkap.
+- **Repo yang sudah berbahasa Indonesia**: profil yang menetapkannya menang. Tanpa ketetapan profil, simbol baru berbahasa Inggris dan simbol lama tidak diganti nama sebagai efek samping.
+- Suffix peran dan gaya huruf berkas mengikuti `## Layer taxonomy` adapter.
