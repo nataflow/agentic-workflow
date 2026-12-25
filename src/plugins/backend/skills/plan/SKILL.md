@@ -30,7 +30,7 @@ user-invocable: false
   > Rasional: `references/rationale.md` R2.
 - `finding_source` — string — default `""` — Path berkas temuan asal (`backenddev/issues/<file>.md` atau `{taskdir}/REVIEW.md`) saat `## Success Criteria` akar berdiri di atas temuan terpilih; diteruskan `backend:analyst` apa adanya. Terisi → menyalakan re-verification temuan dan pembuangan `PLAUSIBLE` tak terjawab di Fase 2 (`references/entry-rules.md` bagian 1B). Kosong pada permintaan kerja biasa; dilarang disimpulkan dari isi taskdir.
 - `ticket_source` — string — default `""` — Path tiket akar, diteruskan `backend:analyst` hanya pada chain `BRIEF`. Tiket cepat `backend:ticket` berdampak `aditif` menjadi sumber kontrak yang menahan pemicu eskalasi 1 untuk delta yang tertulis di `## Perubahan`-nya (`references/entry-rules.md` bagian 1A, B4); nilai lain tidak mengubah apa pun. Dilarang disimpulkan dari isi taskdir.
-- `batch_besar` — enum — default `""` — `diterima` hanya bila `backend:analyst` meneruskan jawaban user atas vonis `BATCH_BESAR` (`references/entry-rules.md` bagian 1E, B9); membuka plafon batch dan flag `--batch-besar` `scaffold_brief.py`. Dilarang diisi sendiri.
+- `batch_besar` — enum — default `""` — `diterima` hanya bila `backend:analyst` meneruskan jawaban user atas vonis `BATCH_BESAR` (`references/entry-rules.md` bagian 1E, B9), atau meneruskannya tanpa bertanya karena akarnya tiket delegasi kontrak fullstack (`../analyst/SKILL.md` Fase 3 butir 1a); membuka plafon batch dan flag `--batch-besar` `scaffold_brief.py`. Dilarang diisi sendiri.
 - `preserve_history` — boolean — default `true` — Lanjutkan penomoran `NN` eksisting saat menambahkan brief ke taskdir.
 
 ## Workflow

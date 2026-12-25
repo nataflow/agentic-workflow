@@ -102,6 +102,6 @@ Akar ber-`finding_source` dihitung satu brief per temuan bila itu lebih besar. P
 - Pecahan <k>: <judul> — <SC-{n}/AC-{n} yang dipikul> — ±<n> brief — dampak kontrak <aditif | mengubah | menghapus | tidak ada> — bergantung pada <pecahan j | —>
 ```
 
-Tiap pecahan memikul paling banyak 8 brief, berdiri di titik hijau mandiri, dan cukup kecil untuk dicatat sebagai satu tiket `backend:ticket`. `backend:analyst` yang menanyakannya ke user (`analyst/SKILL.md` Fase 3 butir 1a); `plan` tidak bertanya sendiri.
+Tiap pecahan memikul paling banyak 8 brief, berdiri di titik hijau mandiri, dan cukup kecil untuk dicatat sebagai satu tiket `backend:ticket`. `backend:analyst` yang menanyakannya ke user (`analyst/SKILL.md` Fase 3 butir 1a); `plan` tidak bertanya sendiri. Akar bertiket delegasi kontrak fullstack tidak dipecah: `analyst` langsung meneruskan `batch_besar: diterima` tanpa bertanya, karena pecahan `backend:ticket` biasa melepas tiket dari kontrak bersegelnya.
 
 **Penahan mekanis.** `scaffold_brief.py --write-matrix` menolak matriks berisi lebih dari 8 baris baru di taskdir yang `TASK.md`-nya memuat `chain:` (lane planning), kecuali diberi `--batch-besar`. Baris brief `DONE`/`BLOCKED`/`SUPERSEDED` yang dipertahankan `--append` tidak dihitung. Penolakan itu berarti perkiraan Fase 1 meleset: berhenti dengan vonis yang sama, jumlahnya dari matriks — dilarang menggabung atau memangkas unit demi muat di bawah plafon.

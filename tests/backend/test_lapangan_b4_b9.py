@@ -86,6 +86,17 @@ def test_vonis_batch_besar_ditangani_analyst_dan_gerbang():
     assert "Butir 10 (batch dipecah)" in _read("tech-lead/SKILL.md")
 
 
+@pytest.mark.regression("B9")
+def test_tiket_delegasi_lanjut_satu_batch_tanpa_tanya():
+    """Lapangan 2612-25: tiket delegasi kontrak fullstack tidak ditawari pecah jadi tiket."""
+    analyst = _read("analyst/SKILL.md")
+    butir = next(line for line in analyst.splitlines() if line.startswith("1a. **Batch di atas plafon (B9).**"))
+    assert "**Kecuali tiket delegasi:**" in butir and "`contract_seal`" in butir
+    assert "tanpa `AskUserQuestion`, langsung panggil ulang `plan` dengan `batch_besar: diterima`" in butir
+    assert "tiket delegasi kontrak fullstack" in _read("plan/SKILL.md")
+    assert "tiket delegasi kontrak fullstack tidak dipecah" in _read("plan/references/entry-rules.md")
+
+
 # -- B4: tiket cepat aditif menahan PRD dan pemicu eskalasi 1 ---------------------------------------
 
 @pytest.mark.regression("B4")
