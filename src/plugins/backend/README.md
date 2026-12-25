@@ -1,7 +1,7 @@
 # backend
 
 Plugin Claude Code untuk kerja backend lintas-stack: Java Spring, Go, Node, Bun, Rust, PHP, dan
-CodeIgniter 4. Empat belas skill dan tujuh subagent, dengan satu gerbang masuk, `backend:tech-lead`, yang
+CodeIgniter 4. Tiga belas skill dan enam subagent, dengan satu gerbang masuk, `backend:tech-lead`, yang
 memutuskan lane, risk level, dan taskdir dari kode sebelum satu brief ditulis atau satu berkas `src/`
 disentuh. Dua pengecualian: `backend:ticket` mencatat tiket teknis kecil untuk dikerjakan nanti tanpa
 menyentuh kode, dan `backend:discuss` membuka diskusi teknis read-only yang berakhir di tiket atau kesimpulan.
@@ -37,7 +37,7 @@ stack repo sendiri (build, test) dibutuhkan untuk baseline profil.
 Lalu di tiap repo backend, sekali: `/backend:profile`, atau cukup ajukan permintaan kerja pertama.
 `tech-lead` merutekan lane `PROFILE` lebih dulu bila profil belum ada.
 
-## Empat Belas Skill
+## Tiga Belas Skill
 
 | Skill | Titik masuk user | Peran |
 |---|---|---|
@@ -49,9 +49,8 @@ Lalu di tiap repo backend, sekali: `/backend:profile`, atau cukup ajukan permint
 | `backend:ticket` | ya | tiket teknis cepat berbukti `path:baris`, lokal tanpa commit, dicerminkan ke nataflow |
 | `backend:discuss` | ya (hanya user) | diskusi teknis read-only berpijak profil; penelusuran luas lewat `discuss-explorer`; keluar ke `backend:ticket` atau kesimpulan |
 | `backend:architect` | ya | orkestrasi sekuensial brief READY dan review penutup |
-| `backend:analyst` | — | orkestrasi rantai TASK/BRD/PRD/brief dan gerbang approval |
+| `backend:analyst` | — | orkestrasi rantai TASK/PRD/brief dan gerbang approval |
 | `backend:task` | — | akar rantai `TASK.md` |
-| `backend:business-analysis` | — | hop BRD |
 | `backend:system-analysis` | — | hop PRD |
 | `backend:plan` | — | brief READY |
 | `backend:report` | — | `REPORT.md` penutup |
@@ -61,16 +60,15 @@ Skill, tetapi skill itu tidak muncul di menu `/`, dan mengetik `/backend:plan` t
 pun. Untuk memulai, melanjutkan, atau memulihkan rantai, panggil `/backend:tech-lead`. Sebaliknya,
 `backend:discuss` ber-`disable-model-invocation: true`: hanya jalan bila user mengetik `/backend:discuss`.
 
-## Tujuh Subagent
+## Enam Subagent
 
 | Agent | Tools | Peran |
 |---|---|---|
 | `code-explorer` | Read, Grep, Glob, Write | penelusur bukti `file:line`; menulis laporan utuh hanya ke laci `.explore/` dan membalas amplop ringkas ≤15 baris, dipagari hook `guard_bash.py` |
 | `code-implementor` | Read, Grep, Glob, Edit, Write, Bash | menerapkan satu brief READY, dipagari hook `guard_bash.py` |
 | `code-reviewer` | Read, Grep, Glob, Bash, Write | menilai diff merge-base terhadap kontrak gabungan brief; menulis `REVIEW.md`, dipagari hook `guard_bash.py` |
-| `brd-reviewer` | Read, Grep, Glob | vonis BRD `Approved`/`Issues Found` |
-| `prd-reviewer` | Read, Grep, Glob | vonis PRD |
-| `brief-reviewer` | Read, Grep, Glob | audit helikopter seluruh brief terhadap PRD, BRD, dan TASK |
+| `prd-reviewer` | Read, Grep, Glob | vonis PRD `Approved`/`Issues Found`, termasuk kesamaan PRD dengan sumber tersepakati (tiket cepat, salinan kontrak fullstack) |
+| `brief-reviewer` | Read, Grep, Glob | audit helikopter seluruh brief terhadap PRD dan TASK |
 | `discuss-explorer` | Read, Grep, Glob | penelusur fakta kode untuk `backend:discuss`; prompt dan balikan inline, tanpa berkas laporan |
 
 ## Lane
@@ -97,21 +95,29 @@ tingkat.
 
 ## Rantai Planning
 
-`backend:analyst` memilih panjang rantai dari dua sumbu (`skills/analyst/references/chain-rules.md`
-§1.3–1.4):
+`backend:analyst` memilih panjang rantai dari sumbu kontrak (`skills/analyst/references/chain-rules.md`
+§1.2–1.4):
 
-| Sumbu bisnis (BRD) | Sumbu kontrak (PRD) | Chain | Lane di `TASK.md` |
-|---|---|---|---|
-| aktif | aktif | `BRD_PRD_BRIEF` | `PRD_CONVERSION` |
-| nol | aktif | `PRD_BRIEF` | `PRD_CONVERSION` |
-| nol | nol | `BRIEF` | `DIRECT_BRIEF` |
-| aktif | nol | tidak sah, naik ke `BRD_PRD_BRIEF` | `PRD_CONVERSION` |
+| Sumbu kontrak (PRD) | Chain | Lane di `TASK.md` |
+|---|---|---|
+| aktif | `PRD_BRIEF` | `PRD_CONVERSION` |
+| nol | `BRIEF` | `DIRECT_BRIEF` |
 
-- `BREAKING` → `PRD_BRIEF` atau `BRD_PRD_BRIEF`; `MAJOR` → ketiganya; `MINOR` → hanya `BRIEF` (MINOR
-  dengan sumbu kontrak aktif dinaikkan ke MAJOR).
+- **Tidak ada BRD (0.31.0).** Aturan bisnis disepakati di tiket (`analyst:intake`, atau `backend:ticket` untuk
+  keputusan yang terjawab satu pertanyaan), bukan di rantai ini. Sumbu bisnis (§1.1) tinggal gerbang henti: butir
+  yang aktif ditanyakan sekali di Fase 1 `analyst`, jawabannya ditulis `task` sebagai `- Keputusan user: …` di
+  `## Description`, dan yang tidak terjawab menutup rantai dengan vonis `BUTUH_TIKET_ANALYST` sebelum `TASK.md`
+  ditulis.
+- **PRD hanya untuk kontrak yang belum disepakati.** PRD terbit bila `risk: BREAKING`, bila ada delta kontrak
+  (endpoint, DTO, transisi status, validasi lintas-field, permission) yang tidak tertulis konkret di sumber
+  tersepakati, atau bila ada permukaan tanpa bukti `file:line`. Sumber tersepakati: `## Perubahan` kartu
+  `backend:ticket`, dan salinan `CONTRACT.md` tiket delegasi fullstack. PRD yang tetap terbit menyalin delta sumber
+  itu persis, tidak merundingkannya ulang; `prd-reviewer` menagih kesamaannya.
+- `BREAKING` → `PRD_BRIEF`; `MAJOR` → keduanya; `MINOR` → hanya `BRIEF` (MINOR dengan sumbu kontrak aktif
+  dinaikkan ke MAJOR).
 - Chain hanya naik, maksimal 2 transisi per taskdir, dan maksimal 2 re-entry. Hitungannya ada di
   `## Counters` `TASK.md`, dijaga `chain_counters.py`.
-- `status: APPROVED` pada BRD/PRD hanya ditulis `backend:analyst`, sesudah reviewer `Approved` dan
+- `status: APPROVED` pada PRD hanya ditulis `backend:analyst`, sesudah reviewer `Approved` dan
   persetujuan user.
 
 ## Serah Terima Eksekusi
@@ -130,13 +136,13 @@ Plugin tidak dapat menjalankan `/clear`, `/compact`, atau `/model`; pilihannya m
 membaca state dari disk dan langsung merutekan ke `architect` tanpa eksplorasi ulang. `/clear` paling hemat:
 `architect` mulai dari konteks dasar sesi, sedangkan ringkasan `/compact` tetap terbawa di tiap gilirannya.
 
-**Serah terima PRD (0.21.0).** Pada chain ber-PRD (`PRD_BRIEF`, `BRD_PRD_BRIEF`), PRD yang baru disetujui juga
+**Serah terima PRD (0.21.0).** Pada chain ber-PRD (`PRD_BRIEF`), PRD yang baru disetujui juga
 berhenti di gerbang (vonis `analyst` `PRD_APPROVED_SERAH_TERIMA`) dengan opsi yang sama sebelum `plan` berangkat:
 fase `plan` tidak membutuhkan prosa skill hulu dan proses penulisan PRD yang menumpuk di sesi itu. "lanjutkan
 <taskdir>" merutekan taskdir ber-hop ledger terbuka ke `analyst`, yang melanjutkan hop `BRIEF` lewat resume.
 
 Nuansa percakapan yang tidak tertulis di dokumen rantai dibawa `{taskdir}/JOURNEY.md`, ditulis
-`skills/_common/journey.py`: satu baris per titik (`TECH_LEAD`, `BRD`/`PRD`, `READY`, `REVIEW`,
+`skills/_common/journey.py`: satu baris per titik (`TECH_LEAD`, `PRD`, `READY`, `REVIEW`,
 `ARCHITECT`), maksimal dua kalimat dan target 280 karakter (281–360 diterima dengan `WARN`; titik di backtick,
 singkatan seperti `mis.`, dan `v1.` tidak memecah kalimat), maksimal 40 entri. Isinya keputusan user dan alasannya,
 bukan status. Tidak ada skrip gerbang yang membacanya, dan bila bertentangan dengan disk, disk menang.
@@ -154,7 +160,7 @@ backenddev/
     .gitignore                       `*` — ditulis `docs_git.py`, ikut mengabaikan dirinya
     .explore/<slug>.md               laci dispatch gerbang
     2609231200-order-refund/         <YYMMDDhhmm>-<slug>
-      TASK.md  BRD.md  PRD.md  RCA.md
+      TASK.md  PRD.md  RCA.md
       brief-01-<unit>.md             READY → DONE | BLOCKED | SUPERSEDED
       report-01.md                   laporan brief yang gagal (ditulis architect dari amplop implementor)
       HALT.md  REVIEW.md  REPORT.md
@@ -174,7 +180,7 @@ docs/api/<slug>.md
 riwayat git repo hanya memuat kode, profil, laporan audit, dan dokumentasi API. Prasyarat penuh `tech-lead`
 menulis penanda `backenddev/docs/.gitignore` (berisi `*`) sebelum menilai tree. Titik yang dulu dikunci
 commit kini dikunci materai di disk oleh `skills/_common/doc_seal.py`: `base_commit` akar `TASK.md`,
-`approved_seal` BRD/PRD, dan `sidik_kontrak` tiap brief. Repo yang sudah meng-commit dokumen taskdir
+`approved_seal` PRD, dan `sidik_kontrak` tiap brief. Repo yang sudah meng-commit dokumen taskdir
 dimigrasikan sekali lewat `skills/_common/docs_git.py migrate` sesudah persetujuan user (gerbang merutekannya
 otomatis; `skills/tech-lead/references/gate-lifecycle.md` bagian 0).
 
@@ -199,14 +205,14 @@ dilakukan `tech-lead` di Fase 5. Profil lama milik plugin lain tidak dibaca dan 
 |---|---|---|
 | `tech-lead` | profil, laporan audit, `docs/api/` | pencabutan `HALT.md` (`doc_seal.py cabut-halt`), brief `DONE` tanpa commit → `READY` (`doc_seal.py buka-done`) |
 | `task` | — | akar `TASK.md` (`doc_seal.py root`) |
-| `analyst` | — | approval BRD/PRD (`doc_seal.py approve`), tutup ledger (`doc_seal.py tick`), eskalasi chain |
+| `analyst` | — | approval PRD (`doc_seal.py approve`), tutup ledger (`doc_seal.py tick`), eskalasi chain |
 | `plan` | penanda `OBSOLETE`/`DROPPED` di `finding_source` | batch brief (`doc_seal.py lock-briefs`) |
 | `code-implementor` | `src/**` (+ `finding_source` bertanda `FIXED`), dengan pesan `commit_message` brief (`wip(...) [BLOCKED]` bila terblokir) | status brief |
 | `code-reviewer` | baris indeks `backenddev/issues/README.md` | `REVIEW.md` |
 | `architect` | — | `HALT.md`, koreksi status `READY → DONE` |
 | `report` | — | `REPORT.md` |
 
-`audit` dan `debug` tidak meng-commit sendiri; `business-analysis` dan `system-analysis` menyerahkan draft di disk.
+`audit` dan `debug` tidak meng-commit sendiri; `system-analysis` menyerahkan draft di disk.
 
 ## Hook
 
@@ -261,7 +267,7 @@ Tiap skill punya `skills/<skill>/scripts/check_preconditions.py` yang dijalankan
 
 | Skrip | Peran |
 |---|---|
-| `_common/precondition_lib.py` | parser frontmatter, taskdir, chain, status git, profil, dan materai approval BRD/PRD (`approved_seal`); mengimpor `hooks/detect.py` |
+| `_common/precondition_lib.py` | parser frontmatter, taskdir, chain, status git, profil, dan materai approval PRD (`approved_seal`); mengimpor `hooks/detect.py` |
 | `_common/docs_git.py status\|ensure\|migrate` | penanda ignore `backenddev/docs/` dan migrasi sekali jalan repo lama; salinan identik dengan frontend |
 | `_common/doc_seal.py root\|approve\|lock-briefs\|tick\|cabut-halt\|buka-done\|status` | materai dokumen taskdir di disk, pengganti commit dokumen |
 | `_common/brief_status.py` | status brief dan penulis tunggalnya |
@@ -309,14 +315,14 @@ tidak menulis berkas dan tidak meng-commit, dan kegagalannya tidak menahan ranta
 - **Tiket cepat**: `ticket.py sync --push` sesudah `approve` membuat atau memperbarui task beridentitas
   `{"source":"backenddev","ticket_key":<ticketdir>}` (judul H1, deskripsi kartu); tiket pernah-READY yang
   dibatalkan menjadikan task-nya `cancelled`. Tiket DRAFT tidak disinkron.
-- **Yang didorong** (isi disk): `TASK.md` berakar terkunci (`base_commit`); `BRD.md`/`PRD.md` hanya `APPROVED`
+- **Yang didorong** (isi disk): `TASK.md` berakar terkunci (`base_commit`); `PRD.md` hanya `APPROVED`
   dengan materai utuh; brief yang sudah dikunci (`sidik_kontrak`), semua status; `RCA.md`, `report-NN.md`,
   `HALT.md` (termasuk yang dicabut), `REVIEW.md`, `REPORT.md`. Dokumen yang pernah tercermin tetap diperbarui
   selama berkasnya masih di disk; yang hilang dibiarkan dengan isi terakhirnya di server. `.explore/` tidak
   pernah ikut. Laporan `audit`, `docs/api/`, dan profil (ter-commit, dari `HEAD`) didorong ke workspace; yang
   dihapus dari git ditandai `removed: true`.
 - **Kapan** (main loop saja, langsung saat dokumen disetujui atau tuntas — bukan di akhir rantai): `task`
-  sesudah akar terkunci (semua lane); `analyst` Fase 4 sesudah BRD/PRD `APPROVED` dan Fase 6 sesudah batch brief
+  sesudah akar terkunci (semua lane); `analyst` Fase 4 sesudah PRD `APPROVED` dan Fase 6 sesudah batch brief
   terkunci (brief tidak punya approval user, kunci batch adalah titik approval-nya); `architect` sesudah
   `REVIEW.md` terbit, atau sebelum laporan penutup bila rantai berhenti sebelum review; `report` sesudah
   `REPORT.md` tertulis. `tech-lead` Fase 5 menyapu sisanya (`plan` jalur `RCA`, `debug`, dokumen repo) sesudah

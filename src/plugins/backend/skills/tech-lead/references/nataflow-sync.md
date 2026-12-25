@@ -11,7 +11,7 @@ Dokumen taskdir hanya ada di disk dan tidak pernah di-commit (Langkah 24); nataf
 | Titik | Dokumen yang baru disetujui / tuntas | Target |
 |---|---|---|
 | `task` Fase 5 butir 5, sesudah `doc_seal.py root` (semua lane) | `TASK.md` | `--taskdir <taskdir>` |
-| `analyst` Fase 4 butir 4, sesudah `doc_seal.py approve` | `BRD.md` / `PRD.md` `APPROVED` | `--taskdir <taskdir>` |
+| `analyst` Fase 4 butir 4, sesudah `doc_seal.py approve` | `PRD.md` `APPROVED` | `--taskdir <taskdir>` |
 | `analyst` Fase 6 butir 0, sesudah `doc_seal.py tick --hop BRIEF` | batch brief terkunci `READY` | `--taskdir <taskdir>` |
 | `architect` Fase 4 butir 2, sesudah `REVIEW.md` terbit | `REVIEW.md`, status brief | `--taskdir <taskdir>` |
 | `report` Fase 4 butir 4, sesudah `REPORT.md` tertulis | `REPORT.md` | `--taskdir <taskdir>` |

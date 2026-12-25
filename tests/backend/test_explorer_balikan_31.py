@@ -6,7 +6,7 @@ import pytest
 from conftest import BE_SKILLS, PLUGINS
 
 AGENT = PLUGINS / "backend" / "agents" / "code-explorer.md"
-DISPATCHERS = ("tech-lead/dispatcher/explorer.md", "business-analysis/dispatcher/explorer.md",
+DISPATCHERS = ("tech-lead/dispatcher/explorer.md",
                "system-analysis/dispatcher/explorer-surface.md", "system-analysis/dispatcher/explorer-blast.md",
                "plan/dispatcher/explorer.md", "debug/dispatcher/explorer.md")
 

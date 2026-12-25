@@ -9,7 +9,7 @@ PL = "plan/scripts/check_preconditions.py"
 
 @pytest.fixture
 def repo(make_repo):
-    root = make_repo({f"{TD}/TASK.md": "---\nchain: BRD_PRD_BRIEF\nrisk: MAJOR\n---\n# T\n",
+    root = make_repo({f"{TD}/TASK.md": "---\nchain: PRD_BRIEF\nrisk: MAJOR\n---\n# T\n",
                       "src/a.go": "package a\n"})
     be_profile(root, "go")
     commit(root, "init")
@@ -21,14 +21,14 @@ def plan(repo, *args, td=TD):
 
 
 def test_prd_approved_kalimat_status_draft(repo):
-    write_files(repo, {f"{TD}/PRD.md": be_sealed("---\ntitle: Refund\nsource_brd: x\nstatus: APPROVED\n---\n# PRD\n\n"
+    write_files(repo, {f"{TD}/PRD.md": be_sealed("---\ntitle: Refund\nstatus: APPROVED\n---\n# PRD\n\n"
                                                  "## Business rules\n- Order dengan status: DRAFT ditolak.\n")})  # 11 H17
-    assert plan(repo, "--entry-mode", "PRD", "--chain", "BRD_PRD_BRIEF")[3]["status"] == "PASS"
+    assert plan(repo, "--entry-mode", "PRD", "--chain", "PRD_BRIEF")[3]["status"] == "PASS"
 
 
 def test_prd_tanpa_status_frontmatter(repo):
     write_files(repo, {f"{TD}/PRD.md": "---\ntitle: Refund\n---\n# PRD\nstatus: APPROVED\n"})
-    c = plan(repo, "--entry-mode", "PRD", "--chain", "BRD_PRD_BRIEF")[3]
+    c = plan(repo, "--entry-mode", "PRD", "--chain", "PRD_BRIEF")[3]
     assert c["status"] == "FAIL" and "tanpa kunci `status`" in c["summary"]
 
 

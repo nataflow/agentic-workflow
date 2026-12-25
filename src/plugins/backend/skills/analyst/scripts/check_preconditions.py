@@ -40,19 +40,17 @@ from precondition_lib import cli  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import chain_counters as _counters  # noqa: E402
 
-# Artefak rancangan yang wajib ada pada tiap chain.
+# Artefak rancangan yang wajib ada pada tiap chain. `BRD.md` peninggalan taskdir lama tidak dinilai (48 D9).
 CHAIN_ARTIFACTS = {
-    "BRD_PRD_BRIEF": {"BRD.md", "PRD.md"},
     "PRD_BRIEF": {"PRD.md"},
     "BRIEF": set(),
 }
 
 # Chain yang sah dipikul tiap risk level (chain-rules.md bagian 1.4 — invarian pasangan).
-# BREAKING menuntut PRD lewat sumbu kontrak butir 1, tetapi TIDAK menuntut BRD:
-# kebutuhan BRD diputuskan sumbu bisnis bagian 1.1, bukan oleh pecahnya kontrak teknis.
+# BREAKING menuntut PRD lewat sumbu kontrak butir 1.
 RISK_CHAINS = {
-    "BREAKING": {"BRD_PRD_BRIEF", "PRD_BRIEF"},
-    "MAJOR": {"BRD_PRD_BRIEF", "PRD_BRIEF", "BRIEF"},
+    "BREAKING": {"PRD_BRIEF"},
+    "MAJOR": {"PRD_BRIEF", "BRIEF"},
     "MINOR": {"BRIEF"},
 }
 
@@ -206,7 +204,7 @@ class PreconditionChecker:
                 "name": name,
                 "status": "FAIL",
                 "summary": f"TASK.md memuat chain asing: {declared_err}",
-                "action": "Laporkan salah rute ke gerbang `backend:tech-lead`; chain TASK.md hanya boleh BRD_PRD_BRIEF | PRD_BRIEF | BRIEF.",
+                "action": "Laporkan salah rute ke gerbang `backend:tech-lead`; chain TASK.md hanya boleh PRD_BRIEF | BRIEF.",
             })
             return
         if declared and declared != self.chain_arg:
@@ -257,7 +255,7 @@ class PreconditionChecker:
             return
         else:
             effective_chain = declared
-        present = {n for n in ("BRD.md", "PRD.md") if (taskdir_path / n).exists()}
+        present = {n for n in ("PRD.md",) if (taskdir_path / n).exists()}
 
         if not effective_chain:
             self.results.append({
@@ -376,7 +374,7 @@ class PreconditionChecker:
             summary = "TASK.md belum ada — rantai baru (Fase 1)"
         else:
             ledger = re.search(r"^## Chain\s*$(.*?)(?=^## |\Z)", text, re.M | re.S)
-            hops = re.findall(r"^- \[( |x|~)\] (BRD|PRD|BRIEF)\b", ledger.group(1) if ledger else "", re.M)
+            hops = re.findall(r"^- \[( |x|~)\] (PRD|BRIEF)\b", ledger.group(1) if ledger else "", re.M)
             top = next((h for mark, h in hops if mark in (" ", "~")), None)
             if top:
                 summary = f"Resume: hop {top} (TASK.md ada; `task` tidak dipanggil)"
@@ -421,7 +419,7 @@ def main():
     parser = argparse.ArgumentParser(description="Analyst Preconditions Checker")
     parser.add_argument("--taskdir", type=str, required=False, help="Task directory path")
     parser.add_argument("--risk", type=str, required=False, help="Risk level (BREAKING | MAJOR | MINOR)")
-    parser.add_argument("--chain", type=str, default="auto", help="Chain enum (BRD_PRD_BRIEF | PRD_BRIEF | BRIEF | auto)")
+    parser.add_argument("--chain", type=str, default="auto", help="Chain enum (PRD_BRIEF | BRIEF | auto)")
     parser.add_argument("--root", type=str, default=None, help="Root path of target repository")
     parser.add_argument("--json", action="store_true", help="Output JSON format")
     args = parser.parse_args()

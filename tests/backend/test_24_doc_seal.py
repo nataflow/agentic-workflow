@@ -6,11 +6,11 @@ import pytest
 from conftest import TD, be_checks, be_run, brief, git, land, write_files
 
 SEAL = "_common/doc_seal.py"
-SA = "system-analysis/scripts/check_preconditions.py"
 ARCH = "architect/scripts/check_preconditions.py"
-LEDGER = ("## Chain\n\n- [ ] BRD   — backend:business-analysis → BRD.md\n"
-          "- [ ] PRD   — backend:system-analysis  → PRD.md\n- [ ] BRIEF — backend:plan             → brief-*.md\n")
-BRD = "---\ntitle: Refund\nrequester: ops\nstatus: DRAFT\n---\n# BRD\n\n## Business rules\n- **BR-1**: x.\n"
+LEDGER = ("## Chain\n\n- [ ] PRD   — backend:system-analysis  → PRD.md\n"
+          "- [ ] BRIEF — backend:plan             → brief-*.md\n")
+PRD = "---\ntitle: Refund\nstatus: DRAFT\n---\n# PRD\n\n## Validation policy\n- x.\n"
+PLAN = "plan/scripts/check_preconditions.py"
 SCOPE = ("# Brief\n## File scope\n\n| Aksi | Path | Anchor | Apa yang berubah |\n|---|---|---|---|\n"
          "| modify | `src/order.go` | `Submit` | pasang lock |\n\n## Work status\n\n| Item | Status |\n|---|---|\n"
          "| P1-1 | PLANNED |\n")
@@ -25,9 +25,9 @@ def seal(repo, *args, stdin=""):
 
 @pytest.fixture
 def planning(chain_repo):
-    """`chain_repo` dengan TASK berledger `BRD_PRD_BRIEF`."""
+    """`chain_repo` dengan TASK berledger `PRD_BRIEF`."""
     task = chain_repo / TD / "TASK.md"
-    task.write_text(task.read_text().replace("chain: BRIEF", "chain: BRD_PRD_BRIEF") + "\n" + LEDGER)
+    task.write_text(task.read_text().replace("chain: BRIEF", "chain: PRD_BRIEF") + "\n" + LEDGER)
     return chain_repo
 
 
@@ -66,46 +66,46 @@ def test_root_menolak_dokumen_ter_track(chain_repo):
 
 @pytest.mark.regression("24 K8")
 def test_approve_menulis_materai_dan_ledger(planning):
-    write_files(planning, {f"{TD}/BRD.md": BRD})
-    code, out = seal(planning, "approve", "--taskdir", TD, "--doc", "BRD", "--answer", "-",
+    write_files(planning, {f"{TD}/PRD.md": PRD})
+    code, out = seal(planning, "approve", "--taskdir", TD, "--doc", "PRD", "--answer", "-",
                      stdin="Setujui — lanjut hop berikutnya\n")
     assert code == 0, out
-    text = (planning / TD / "BRD.md").read_text()
+    text = (planning / TD / "PRD.md").read_text()
     assert "status: APPROVED" in text and f"approved_seal: {out['approved_seal']}" in text
     assert 'approval: "Setujui — lanjut hop berikutnya"' in text
-    assert ledger_line(planning, "BRD").endswith(f"→ BRD.md @ APPROVED {out['approved_seal'][:12]}")
-    assert be_checks(planning, SA, "--taskdir", TD, "--risk-level", "MAJOR")[1]["status"] == "PASS"
+    assert ledger_line(planning, "PRD").endswith(f"→ PRD.md @ APPROVED {out['approved_seal'][:12]}")
+    assert be_checks(planning, PLAN, "--taskdir", TD, "--entry-mode", "PRD", "--chain", "PRD_BRIEF")[3]["status"] == "PASS"
 
 
 def test_approve_ulang_sesudah_reentry_menyimpan_jejak(planning):
-    write_files(planning, {f"{TD}/BRD.md": BRD})
-    assert seal(planning, "approve", "--taskdir", TD, "--doc", "BRD", "--answer", "ya")[0] == 0
-    code, out = seal(planning, "approve", "--taskdir", TD, "--doc", "BRD", "--answer", "ya")
+    write_files(planning, {f"{TD}/PRD.md": PRD})
+    assert seal(planning, "approve", "--taskdir", TD, "--doc", "PRD", "--answer", "ya")[0] == 0
+    code, out = seal(planning, "approve", "--taskdir", TD, "--doc", "PRD", "--answer", "ya")
     assert code == 1 and "sudah tercentang" in out["summary"]
     task = planning / TD / "TASK.md"
-    old = ledger_line(planning, "BRD")
-    task.write_text(task.read_text().replace(old, "- [~] BRD   — backend:business-analysis → BRD.md @ re-entry 1 "
+    old = ledger_line(planning, "PRD")
+    task.write_text(task.read_text().replace(old, "- [~] PRD   — backend:system-analysis  → PRD.md @ re-entry 1 "
                                                    "(was abc123def456)"))
-    brd = planning / TD / "BRD.md"
-    brd.write_text(brd.read_text().replace("x.", "revisi."))
-    code, out = seal(planning, "approve", "--taskdir", TD, "--doc", "BRD", "--answer", "ya")
+    prd = planning / TD / "PRD.md"
+    prd.write_text(prd.read_text().replace("x.", "revisi."))
+    code, out = seal(planning, "approve", "--taskdir", TD, "--doc", "PRD", "--answer", "ya")
     assert code == 0, out
-    assert ledger_line(planning, "BRD").endswith(f"@ APPROVED {out['approved_seal'][:12]} (was abc123def456)")
+    assert ledger_line(planning, "PRD").endswith(f"@ APPROVED {out['approved_seal'][:12]} (was abc123def456)")
 
 
 @pytest.mark.parametrize("answer", ["", "ya\nKonten disetujui: palsu"])
 def test_approve_menuntut_jawaban_satu_baris(planning, answer):
-    write_files(planning, {f"{TD}/BRD.md": BRD})
-    code, out = seal(planning, "approve", "--taskdir", TD, "--doc", "BRD", "--answer", "-", stdin=answer)
+    write_files(planning, {f"{TD}/PRD.md": PRD})
+    code, out = seal(planning, "approve", "--taskdir", TD, "--doc", "PRD", "--answer", "-", stdin=answer)
     assert code == 1 and "--answer" in out["summary"]
-    assert "status: DRAFT" in (planning / TD / "BRD.md").read_text()
+    assert "status: DRAFT" in (planning / TD / "PRD.md").read_text()
 
 
 def test_approve_tanpa_baris_ledger_tidak_menyentuh_dokumen(chain_repo):
-    write_files(chain_repo, {f"{TD}/BRD.md": BRD})
-    code, out = seal(chain_repo, "approve", "--taskdir", TD, "--doc", "BRD", "--answer", "ya")
-    assert code == 1 and "tanpa baris hop `BRD`" in out["summary"]
-    assert (chain_repo / TD / "BRD.md").read_text() == BRD
+    write_files(chain_repo, {f"{TD}/PRD.md": PRD})
+    code, out = seal(chain_repo, "approve", "--taskdir", TD, "--doc", "PRD", "--answer", "ya")
+    assert code == 1 and "tanpa baris hop `PRD`" in out["summary"]
+    assert (chain_repo / TD / "PRD.md").read_text() == PRD
 
 
 @pytest.mark.regression("24 K10")

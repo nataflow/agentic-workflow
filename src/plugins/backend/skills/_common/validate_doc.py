@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
-"""Validator mekanis self-test `TASK.md`, `BRD.md`, dan `PRD.md` backend.
+"""Validator mekanis self-test `TASK.md` dan `PRD.md` backend.
 
   validate_doc.py --kind task --taskdir <taskdir> [--fresh] [--finding-source <path>] [--json]
-  validate_doc.py --kind brd  --taskdir <taskdir> [--json]
   validate_doc.py --kind prd  --taskdir <taskdir> [--json]
 
-Menagih butir mekanis bagian self-test ketiga template — `task/templates/task-template.md`
-bagian 2, `business-analysis/templates/brd-template.md` `## Self-test struktural`, dan
-`system-analysis/templates/prd-template.md` `## Self-test pra-reviewer` — atas token, sehingga
+Menagih butir mekanis bagian self-test kedua template — `task/templates/task-template.md`
+bagian 2 dan `system-analysis/templates/prd-template.md` `## Self-test pra-reviewer` — atas token, sehingga
 puluhan `Grep` tangan per dokumen menjadi satu panggilan. Butir yang menuntut penilaian
 dicetak `MANUAL` beserta rujukan predikatnya dan tidak memengaruhi exit code; butir heuristik
 yang rawan positif palsu dicetak `WARN`.
@@ -25,6 +23,7 @@ from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from precondition_lib import (  # noqa: E402
+    LEGACY_CHAINS,
     VALID_CHAINS,
     FrontmatterError,
     find_repo_root,
@@ -44,18 +43,12 @@ TASK_LANES = ("PRD_CONVERSION", "DIRECT_BRIEF", "DEFECT_RCA", "EXEC_BRIEF")
 NON_PLANNING_LANES = ("DEFECT_RCA", "EXEC_BRIEF")
 TASK_RISKS = ("BREAKING", "MAJOR", "MINOR", "-")
 # analyst/references/chain-rules.md bagian 1.3 (lane terminal) dan 1.4 (pasangan risk, chain).
-CHAIN_TERMINAL_LANES = {"BRD_PRD_BRIEF": "PRD_CONVERSION", "PRD_BRIEF": "PRD_CONVERSION", "BRIEF": "DIRECT_BRIEF"}
-RISK_CHAINS = {"BREAKING": ("BRD_PRD_BRIEF", "PRD_BRIEF"), "MAJOR": ("BRD_PRD_BRIEF", "PRD_BRIEF", "BRIEF"),
-               "MINOR": ("BRIEF",)}
-CHAIN_HOPS = {"BRD_PRD_BRIEF": ["BRD", "PRD", "BRIEF"], "PRD_BRIEF": ["PRD", "BRIEF"], "BRIEF": ["BRIEF"]}
+CHAIN_TERMINAL_LANES = {"PRD_BRIEF": "PRD_CONVERSION", "BRIEF": "DIRECT_BRIEF"}
+RISK_CHAINS = {"BREAKING": ("PRD_BRIEF",), "MAJOR": ("PRD_BRIEF", "BRIEF"), "MINOR": ("BRIEF",)}
+CHAIN_HOPS = {"PRD_BRIEF": ["PRD", "BRIEF"], "BRIEF": ["BRIEF"]}
 
-BRD_SECTIONS = ["Problem", "Actors", "Current state", "Target state", "Business rules", "Edge cases",
-                "Business metrics", "Out of scope", "Open questions"]
 PRD_SECTIONS = ["API contract", "Status lifecycle", "Validation policy", "Permission & scope", "Impact map",
                 "Migration requirements", "Task breakdown", "Acceptance criteria", "Open questions"]
-EC_CATEGORIES = ("data-hilang", "duplikasi", "in-flight", "timeout", "status-eksternal")
-ACTOR_KINDS = ("primer", "approver", "sistem", "terlarang")
-FREQUENCIES = ("tiap transaksi", "beban puncak", "insidental")
 LEAK_PRONE_DIMENSIONS = (2, 4, 11, 13, 16)
 CONTRACT_PILLARS = ("API contract", "Status lifecycle", "Validation policy", "Permission & scope")
 ASSUMPTION_TARGETS = CONTRACT_PILLARS + ("Task breakdown",)
@@ -188,12 +181,10 @@ class Validator:
         self.kind, self.taskdir, self.root = kind, taskdir, root
         self.fresh, self.finding_source = fresh, (finding_source or "").strip() or None
         self.results: List[Dict[str, Any]] = []
-        name = {"task": "TASK.md", "brd": "BRD.md", "prd": "PRD.md"}[kind]
+        name = {"task": "TASK.md", "prd": "PRD.md"}[kind]
         self.doc = Doc(taskdir / name)
         task_path = taskdir / "TASK.md"
         self.task = Doc(task_path) if kind != "task" and task_path.is_file() else None
-        brd_path = taskdir / "BRD.md"
-        self.brd = Doc(brd_path) if kind == "prd" and brd_path.is_file() else None
 
     def add(self, cid: str, name: str, problems: Sequence[str] = (), status: Optional[str] = None,
             note: str = "") -> None:
@@ -256,7 +247,7 @@ class Validator:
                 p.append(f"{sc}: literal `— verifikasi:` tidak ada")
                 continue
             measure = line.split("— verifikasi:", 1)[1]
-            bad = re.findall(r"\bBRD\.md\b|\bPRD\.md\b|\bAC-\d+\b", measure)
+            bad = re.findall(r"\bPRD\.md\b|\bAC-\d+\b", measure)
             if bad:
                 p.append(f"{sc}: alat ukur menunjuk dokumen/ID hilir yang belum terbit ({', '.join(sorted(set(bad)))})")
             if SUBJECTIVE_MEASURES.search(measure):
@@ -312,12 +303,16 @@ class Validator:
         self.add("T7", "Nol placeholder", hits)
 
         chain = (fm.get("chain") or "").strip().upper()
+        legacy = chain in LEGACY_CHAINS             # taskdir lama: dibaca sebagai penggantinya (48 D9)
+        chain = LEGACY_CHAINS.get(chain, chain)
         ledger = [(m.group(1), m.group(2)) for _, l in d.section("Chain")
-                  for m in [re.match(r"^\s*- \[([ xX~])\] +(BRD|PRD|BRIEF)\b", l)] if m]
+                  for m in [re.match(r"^\s*- \[([ xX~])\] +(PRD|BRIEF)\b", l)] if m]
         p = []
         if not planning:
             if chain or "Chain" in d.h2:
                 p.append(f"lane non-planning `{lane}`: `chain:` dan `## Chain` wajib absen")
+        elif self.fresh and (legacy or any(re.match(r"^\s*- \[[ xX~]\] +BRD\b", l) for _, l in d.section("Chain"))):
+            p.append(f"chain `BRD_PRD_BRIEF` dan hop `BRD` sudah dicabut — akar baru wajib {' | '.join(VALID_CHAINS)}")
         elif chain not in VALID_CHAINS:
             p.append(f"`chain: {fm.get('chain') or '(kosong)'}` di luar {' | '.join(VALID_CHAINS)}")
         else:
@@ -343,188 +338,13 @@ class Validator:
             self.add("T10", "Keterpikulan TAC tiket",
                      ticket_carry_problems(self.root, ticket, active, d.section_text("Out of Scope")))
 
-    # ------------------------------------------------------------------ BRD
-
-    def run_brd(self) -> None:
-        d, fm = self.doc, self.doc.fm
-        p: List[str] = [d.fm_error] if d.fm_error else []
-        for key in ("title", "requester"):
-            if not (fm.get(key) or "").strip():
-                p.append(f"frontmatter `{key}` kosong")
-        if (fm.get("status") or "") != "DRAFT":
-            p.append(f"`status: {fm.get('status') or '(kosong)'}` — wajib `DRAFT`")
-        if len(d.h1) != 1 or not d.h1[0].startswith("# BRD: "):
-            p.append("H1 wajib tepat satu berawalan `# BRD: `")
-        if d.h2 != BRD_SECTIONS:
-            p.append(f"seksi wajib persis {' → '.join(BRD_SECTIONS)} (menemukan: {' → '.join(d.h2) or '—'})")
-        self.add("B1", "Struktur & frontmatter", p)
-
-        rules = d.section_text("Business rules")
-        br = [int(n) for n in re.findall(r"^\s*- \*\*BR-(\d+)\*\*", rules, re.M)]
-        retired_line = next((l for _, l in d.section("Business rules") if l.strip().startswith("Pensiun:")), "")
-        retired = [int(a) for a, _ in re.findall(r"BR-(\d+)\s*(?:→|->)\s*BR-(\d+)", retired_line)]
-        p = []
-        if set(br) & set(retired):
-            p.append(f"nomor pensiun muncul lagi sebagai aturan aktif: "
-                     f"{', '.join(f'BR-{n}' for n in sorted(set(br) & set(retired)))}")
-        seq = sequence_problem(sorted(br + retired), "BR") if br else "tidak ada baris `- **BR-{n}**:`"
-        if seq and not (set(br) & set(retired)):
-            p.append(seq)
-        if not retired_line:
-            p.append("baris `Pensiun:` tidak ada")
-        ec = [int(n) for n in re.findall(r"^\s*- \*\*EC-(\d+)\*\*", d.section_text("Edge cases"), re.M)]
-        seq = sequence_problem(ec, "EC", allow_zero=True)
-        if seq:
-            p.append(seq)
-        metrics = d.section_text("Business metrics")
-        bm = [int(n) for n in re.findall(r"^\s*- \*\*BM-(\d+)\*\*", metrics, re.M)]
-        seq = sequence_problem(bm, "BM", allow_zero=True)
-        if seq:
-            p.append(seq)
-        outside = [int(n) for n in re.findall(r"BM-LUAR-RANTAI:\s*BM-(\d+)", metrics)]
-        p += [f"`BM-LUAR-RANTAI: BM-{n}` menunjuk nomor yang tidak ada" for n in outside if n not in bm]
-        self.add("B2", "Penomoran BR/EC/BM", p)
-
-        p, warn = [], []
-        for n, line in d.section("Current state"):
-            for path, line_no in FILE_LINE.findall(line):
-                verdict, full = resolve_evidence_path(self.root, path)
-                if verdict == "bukan":      # host:port, tag image — bukan bukti (B11)
-                    continue
-                if "Observasi kode" not in line:
-                    p.append(f"baris {n}: `{path}:{line_no}` tanpa label `Observasi kode:`")
-                elif verdict == "hilang":
-                    warn.append(f"baris {n}: `{path}` tidak ada di repo")
-                elif verdict == "ambigu":
-                    warn.append(f"baris {n}: `{path}` ambigu ({full}); tulis path penuh")
-        self.add("B3", "Observasi vs aturan", p or warn, status="FAIL" if p else ("WARN" if warn else "PASS"))
-
-        self.add("B4", "Nol placeholder", placeholder_hits(d, slots=False))
-
-        p = [f"`## {s}` kosong" for s in ("Edge cases", "Business metrics", "Out of scope", "Open questions")
-             if not d.section_text(s).strip()]
-        self.add("B5", "Seksi nihil tetap bersuara", p)
-
-        self.add("B6", "Anggaran Open questions",
-                 self._open_questions(d, blocking=("Business rules", "Target state"), brd=True))
-
-        p = []
-        sc = success_criteria_ids(self.task)
-        luar = set(outside)
-        for _, line in d.section("Business metrics"):
-            m = re.match(r"^\s*- \*\*BM-(\d+)\*\*", line)
-            if not m or m.group(1) == "0":
-                continue
-            moved = re.search(r"digerakkan:\s*(.*)$", line)
-            if not self.task:
-                if moved and moved.group(1).strip() not in ("—", "-"):
-                    p.append(f"BM-{m.group(1)}: `TASK.md` absen — `digerakkan:` wajib `—`")
-                continue
-            refs = [int(n) for n in re.findall(r"SC-(\d+)", moved.group(1))] if moved else []
-            if not refs and int(m.group(1)) not in luar:
-                p.append(f"BM-{m.group(1)}: tanpa `digerakkan: SC-{{n}}` maupun entri `BM-LUAR-RANTAI`")
-        if self.task:
-            ghosts = sorted(set(ids(d.text, "SC")) - sc)
-            p += [f"SC-{n} tidak ada di TASK.md (rujukan hantu)" for n in ghosts]
-        self.add("B7a", "Batas akar: BM → SC", p)
-        self.manual("B7b", "Batas akar: BR → SC & Out of Scope", "brd-template Self-test butir 7")
-
-        p, used = [], set()
-        for _, line in d.section("Edge cases"):
-            m = re.match(r"^\s*- \*\*EC-(\d+)\*\*\s*(.*)$", line)
-            if not m or m.group(1) == "0":
-                continue
-            slugs = re.findall(r"\[([a-z-]+)\]", m.group(2).split(":", 1)[0])
-            if len(slugs) != 1 or slugs[0] not in EC_CATEGORIES:
-                p.append(f"EC-{m.group(1)}: wajib tepat satu slug kategori sah (menemukan: {slugs or '—'})")
-            used.update(s for s in slugs if s in EC_CATEGORIES)
-        nihil = next((l for _, l in d.section("Edge cases") if l.strip().startswith("Kategori nihil:")), None)
-        if nihil is None:
-            p.append("baris `Kategori nihil:` tidak ada")
-        named = {c for c in EC_CATEGORIES if nihil and re.search(rf"(?<![\w-]){re.escape(c)}(?![\w-])", nihil)}
-        missing = [c for c in EC_CATEGORIES if c not in used | named]
-        if missing:
-            p.append(f"kategori tidak tersapu (tidak dipakai EC maupun disebut `Kategori nihil:`): {', '.join(missing)}")
-        self.add("B8", "Taksonomi kasus batas", p)
-
-        p, warn, kinds = [], [], []
-        for _, line in d.section("Actors"):
-            m = re.match(r"^\s*- \*\*(.+?)\*\*\s*\(([^)]*)\)\s*(.*)$", line)
-            if not line.strip().startswith("- "):
-                continue
-            if not m:
-                p.append(f"baris aktor tanpa bentuk `- **<peran>** (<jenis>) — boleh: …; dilarang: …`: {line.strip()[:50]}")
-                continue
-            kind = m.group(2).strip()
-            kinds.append(kind)
-            if kind not in ACTOR_KINDS:
-                p.append(f"{m.group(1)}: jenis `{kind}` di luar {' | '.join(ACTOR_KINDS)}")
-            for key in ("boleh:", "dilarang:"):
-                if key not in m.group(3):
-                    p.append(f"{m.group(1)}: `{key}` tidak ada")
-        if "terlarang" not in kinds:
-            p.append("tidak ada aktor berjenis `terlarang`")
-        for n, line in d.section("Actors"):
-            if re.search(r"(?<![\w-])user(?![\w-])", INLINE_CODE.sub("", line), re.IGNORECASE):
-                warn.append(f"baris {n}: kata `user` berdiri sendiri")
-        self.add("B9", "Aktor & aksi terlarang", p or warn, status="FAIL" if p else ("WARN" if warn else "PASS"))
-
-        problem = d.section_text("Problem")
-        p = []
-        for axis in ("Finansial:", "Operasional:", "Integritas data:"):
-            m = re.search(rf"^\s*-?\s*{re.escape(axis)}\s*(.*)$", problem, re.M)
-            if not m or not m.group(1).strip():
-                p.append(f"baris `{axis}` hilang atau kosong")
-        if not any(f in problem.lower() for f in FREQUENCIES):
-            p.append(f"frekuensi ({' | '.join(FREQUENCIES)}) tidak disebut")
-        self.add("B10", "Biaya pembiaran terkuantifikasi", p)
-
-        self.add("B11", "Nol heading tabrakan",
-                 [f"heading `## {h}` milik TASK.md" for h in d.h2 if h.lower() == "success criteria"])
-        self.manual("B12", "Kecukupan aturan", "brd-template Self-test butir 12")
-
     # ------------------------------------------------------------------ PRD
 
     def run_prd(self) -> None:
         d, fm = self.doc, self.doc.fm
-        no_brd = "tidak ada" in (fm.get("source_brd") or "").lower()
         tables = {s: table_rows(d.section(s)) for s in PRD_SECTIONS}
         ac_rows = [r for t in tables["Acceptance criteria"] for r in t if "AC" in r]
         breakdown = [r for t in tables["Task breakdown"] for r in t if "Urutan" in r]
-
-        def dasar_text() -> str:
-            parts = [l for _, l in d.body if re.match(r"^\s*- Dasar:", l)]
-            parts += [r.get("Dasar", "") for ts in tables.values() for t in ts for r in t]
-            return "\n".join(parts)
-
-        dasar = dasar_text()
-        questions = d.section_text("Open questions")
-
-        # Keberadaan BRD.md yang memutuskan, bukan teks bebas `source_brd` (11 H23): slot template yang belum
-        # diisi atau "tidak ada" salah ketik dulu melewati cakupan BR/EC walau BRD.md ada.
-        if no_brd and self.brd:
-            self.add("P1", "Cakupan BR-{n}", [f"`source_brd` menyatakan BRD tidak ada, padahal "
-                                              f"{self.taskdir.name}/BRD.md ada — isi `source_brd` dengan rujukannya"])
-            self.add("P2", "Cakupan EC-{n}", ["`source_brd` bertentangan dengan BRD.md di taskdir"])
-        elif no_brd:
-            self.add("P1", "Cakupan BR-{n}", status="PASS", note="dilewati — BRD absen (sumbu bisnis nol)")
-            self.add("P2", "Cakupan EC-{n}", status="PASS", note="dilewati — BRD absen (sumbu bisnis nol)")
-        elif not self.brd:
-            self.add("P1", "Cakupan BR-{n}", [f"`source_brd` menunjuk BRD tetapi {self.taskdir.name}/BRD.md tidak ada"])
-            self.add("P2", "Cakupan EC-{n}", ["BRD.md tidak ada"])
-        else:
-            brd_br = {int(n) for n in re.findall(r"^\s*- \*\*BR-(\d+)\*\*", self.brd.section_text("Business rules"), re.M)}
-            disputed = {int(n) for n in re.findall(r"BR-DISANGGAH:\s*BR-(\d+)", questions)}
-            cited = set(ids(dasar, "BR"))
-            p = [f"BR-{n} tidak disebut kolom Dasar mana pun maupun `BR-DISANGGAH:`"
-                 for n in sorted(brd_br - cited - disputed)]
-            p += [f"BR-{n} di kolom Dasar tidak ada di BRD (rujukan hantu)" for n in sorted((cited | disputed) - brd_br)]
-            self.add("P1", "Cakupan BR-{n}", p)
-            brd_ec = {int(n) for n in re.findall(r"^\s*- \*\*EC-(\d+)\*\*", self.brd.section_text("Edge cases"), re.M)} - {0}
-            ac_ec = {n for r in ac_rows for n in ids(r.get("Dasar", ""), "EC")}
-            p = [f"EC-{n} tanpa AC penagih" for n in sorted(brd_ec - ac_ec)]
-            p += [f"EC-{n} di AC tidak ada di BRD (rujukan hantu)" for n in sorted(ac_ec - brd_ec)]
-            self.add("P2", "Cakupan EC-{n}", p)
 
         roots = {n for r in ac_rows for n in ids(r.get("Akar", ""), "SC")}
         if self.task:
@@ -535,7 +355,7 @@ class Validator:
             p = [f"{r.get('AC')}: `TASK.md` absen — kolom Akar wajib `—`" for r in ac_rows
                  if r.get("Akar", "").strip() not in ("—", "-")]
         self.add("P3", "Cakupan SC-{n}", p)
-        self.manual("P4", "Batas ruang lingkup hulu", "prd-template Self-test butir 4")
+        self.manual("P4", "Batas ruang lingkup hulu", "prd-template Self-test butir 2")
 
         p = []
         for r in ac_rows:
@@ -549,9 +369,8 @@ class Validator:
         self.add("P5", "Realitas verifikasi AC", p)
 
         p = [d.fm_error] if d.fm_error else []
-        for key in ("title", "source_brd"):
-            if not (fm.get(key) or "").strip():
-                p.append(f"frontmatter `{key}` kosong")
+        if not (fm.get("title") or "").strip():
+            p.append("frontmatter `title` kosong")
         if (fm.get("status") or "") != "DRAFT":
             p.append(f"`status: {fm.get('status') or '(kosong)'}` — wajib `DRAFT`")
         if len(d.h1) != 1 or not d.h1[0].startswith("# PRD: "):
@@ -593,7 +412,7 @@ class Validator:
         self.add("P8", "Nol placeholder & sel kosong", p)
 
         self.add("P9", "Anggaran Open questions",
-                 self._open_questions(d, blocking=("Task breakdown", "Business rules"), brd=False))
+                 self._open_questions(d, blocking=("Task breakdown",)))
 
         p = []
         targets = "\n".join(d.section_text(s) for s in ASSUMPTION_TARGETS)
@@ -614,7 +433,8 @@ class Validator:
                         if m:
                             p.append(f"`## {section}` kolom {h}: {what} `{m.group(0)}` — penamaan milik `plan`")
         self.add("P10", "Nol penetapan berkas", p)
-        self.manual("P10b", "Kecukupan kontrak", "prd-template Self-test butir 10b")
+        self.manual("P10b", "Kecukupan kontrak", "prd-template Self-test butir 8b")
+        self.manual("P11", "Kesamaan dengan sumber tersepakati", "prd-template Self-test butir 8c")
 
     # ------------------------------------------------------------------ bersama
 
@@ -622,7 +442,7 @@ class Validator:
     def _question_entries(d: Doc) -> List[str]:
         return [l for _, l in d.section("Open questions") if re.match(r"^\s*- \*\*", l)]
 
-    def _open_questions(self, d: Doc, blocking: Sequence[str], brd: bool) -> List[str]:
+    def _open_questions(self, d: Doc, blocking: Sequence[str]) -> List[str]:
         entries = self._question_entries(d)
         text = d.section_text("Open questions").strip()
         p: List[str] = []
@@ -632,10 +452,9 @@ class Validator:
             p.append(f"{len(entries)} entri — batas tiga")
         for e in entries:
             label = e.strip()[:50]
-            disputed = "BR-DISANGGAH:" in e
             if "sementara dipakai:" not in e:
                 p.append(f"entri tanpa `sementara dipakai:`: {label}")
-            if not disputed and "terdampak:" not in e:
+            if "terdampak:" not in e:
                 p.append(f"entri tanpa `terdampak:`: {label}")
             hit = re.search(r"terdampak:(.*?)(?:;\s*sementara dipakai:|$)", e)
             if hit and any(b.lower() in hit.group(1).lower() for b in blocking):
@@ -643,7 +462,7 @@ class Validator:
         return p
 
     def run(self) -> None:
-        {"task": self.run_task, "brd": self.run_brd, "prd": self.run_prd}[self.kind]()
+        {"task": self.run_task, "prd": self.run_prd}[self.kind]()
 
     @property
     def failed(self) -> bool:
@@ -671,7 +490,7 @@ class Validator:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--kind", required=True, choices=["task", "brd", "prd"])
+    ap.add_argument("--kind", required=True, choices=["task", "prd"])
     ap.add_argument("--taskdir", required=True)
     ap.add_argument("--fresh", action="store_true", help="TASK baru ditulis: seluruh hop ledger belum tercentang (T8b)")
     ap.add_argument("--finding-source", default=None, help="Akar berangkat dari temuan (T3a klausa Status)")
@@ -680,7 +499,7 @@ def main() -> int:
     a = ap.parse_args()
     root = Path(a.root).resolve() if a.root else find_repo_root()
     taskdir = resolve_taskdir(root, a.taskdir)
-    name = {"task": "TASK.md", "brd": "BRD.md", "prd": "PRD.md"}[a.kind]
+    name = {"task": "TASK.md", "prd": "PRD.md"}[a.kind]
 
     def error(msg: str) -> int:
         if a.json:
@@ -691,7 +510,7 @@ def main() -> int:
 
     if not (taskdir / name).is_file():
         return error(f"{taskdir / name} tidak ada")
-    try:   # dokumen ini, TASK.md, atau BRD.md yang ikut dibaca
+    try:   # dokumen ini atau TASK.md yang ikut dibaca
         v = Validator(a.kind, taskdir, root, fresh=a.fresh, finding_source=a.finding_source)
     except UnicodeDecodeError as exc:
         return error(f"dokumen di {taskdir} bukan UTF-8 ({exc.reason} @ byte {exc.start}) — simpan ulang sebagai UTF-8")

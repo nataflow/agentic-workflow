@@ -35,7 +35,7 @@ def keys(out):
 
 
 def sealed(text):
-    """BRD/PRD `APPROVED` bermaterai utuh, seperti tulisan `doc_seal.py approve` (Langkah 24)."""
+    """PRD `APPROVED` bermaterai utuh, seperti tulisan `doc_seal.py approve` (Langkah 24)."""
     return text.replace("status: APPROVED\n", f"status: APPROVED\napproved_seal: {PL.doc_seal(text)}\n")
 
 
@@ -97,7 +97,7 @@ def test_pilihan_berkas_stabil_dari_disk(repo):
                        f"{TD}/NOTES.md": "bukan artefak\n"})
     brief(repo, "01", "order-lock", "READY")                                   # belum dikunci
     out = push(repo)
-    assert keys(out) == ["PRD.md", "RCA.md", "TASK.md"], "DRAFT, brief belum terkunci, .explore/, non-artefak tidak ikut"
+    assert keys(out) == ["PRD.md", "RCA.md", "TASK.md"], "BRD lama (48 D1), brief belum terkunci, .explore/, non-artefak tidak ikut"
     doc = out["documents"][0]
     assert doc["content"] == prd, "isi disk apa adanya"
     meta = json.loads(doc["metadata"])
@@ -196,10 +196,10 @@ def test_type_mengikuti_format_server(repo):
 
 
 def test_dokumen_tercermin_yang_kembali_draft_diperbarui(repo):
-    write_files(repo, {f"{TD}/BRD.md": sealed("---\nstatus: APPROVED\n---\n# BRD\n")})
-    brd = next(d for d in push(repo)["documents"] if d["key"] == "BRD.md")
-    write_files(repo, {f"{TD}/BRD.md": "---\nstatus: DRAFT\n---\n# BRD v2\n"})
-    (doc,) = [d for d in push(repo, json.dumps([view(brd)]))["documents"] if d["key"] == "BRD.md"]
+    write_files(repo, {f"{TD}/PRD.md": sealed("---\nstatus: APPROVED\n---\n# PRD\n")})
+    prd = next(d for d in push(repo)["documents"] if d["key"] == "PRD.md")
+    write_files(repo, {f"{TD}/PRD.md": "---\nstatus: DRAFT\n---\n# PRD v2\n"})
+    (doc,) = [d for d in push(repo, json.dumps([view(prd)]))["documents"] if d["key"] == "PRD.md"]
     assert json.loads(doc["metadata"])["status"] == "DRAFT" and "removed" not in json.loads(doc["metadata"])
 
 

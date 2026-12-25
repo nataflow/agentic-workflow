@@ -4,7 +4,7 @@ Gunakan template ini saat mendispatch subagent reviewer dokumen brief (`brief-re
 
 **Cara dispatch (32 T1).** Blok template di bawah tidak dibaca main loop. Isi slot `### Slot Hidrasi` lewat `render_prompt.py --template <berkas ini> --slot nama=nilai … --out <laci>/prompt/<nama>.md` (perintah lengkap — `python3`, path absolut skrip dan template — tertulis di SKILL.md pendispatch; daftar slot cukup `render_prompt.py --template <berkas ini> --list-slots`, B10) (`<laci>` = `{taskdir}/.explore`, atau `backenddev/docs/.explore` untuk dispatch gerbang), lalu kirim kalimat rujukan berkas yang dicetak skrip sebagai prompt subagent — bukan isi blok. Slot wajib kosong → skrip menolak (`FAIL`) sebelum prompt ditulis; slot opsional kosong → barisnya dihapus skrip. Berkas ini dibaca per seksi: `### Slot Hidrasi` sebelum render, aturan pendispatch, dan `### Penanganan Balikan` saat balikan datang.
 
-**Tujuan:** Mengambil sudut pandang helikopter (helicopter view) dengan memverifikasi seluruh dokumen brief (`brief-*.md`) selaras secara utuh terhadap `TASK.md`, `BRD.md`, dan `PRD.md`, lengkap, konsisten, deterministik, mematuhi kaidah slicing & zero-tolerance red flags, serta siap untuk dieksekusi oleh `code-implementor`.
+**Tujuan:** Mengambil sudut pandang helikopter (helicopter view) dengan memverifikasi seluruh dokumen brief (`brief-*.md`) selaras secara utuh terhadap `TASK.md` dan `PRD.md`, lengkap, konsisten, deterministik, mematuhi kaidah slicing & zero-tolerance red flags, serta siap untuk dieksekusi oleh `code-implementor`.
 
 **Dispatch setelah:** Seluruh rangkaian brief selesai ditulis ke `backenddev/docs/<taskdir>/brief-*.md` dan `scripts/validate_briefs.py` memvonis `PASS`.
 
@@ -18,7 +18,6 @@ Konteks tugas:
 - Chain: `{chain}` — dokumen hulu di luar chain ini memang tidak ada dan ketiadaannya sah
 - Dokumen hulu wajib dibaca (Helicopter View):
   - TASK acuan: `{taskdir}/TASK.md` (wajib baca jika tersedia)
-  - BRD acuan: `{taskdir}/BRD.md` (wajib baca jika tersedia)
   - PRD acuan: `{taskdir}/PRD.md` (wajib baca jika tersedia)
   - RCA acuan: `{taskdir}/RCA.md` (baca jika jalur RCA)
 - Previous report: `{previous_report}` (baca jika ronde > 1)
@@ -28,7 +27,7 @@ kelengkapan sepuluh seksi dan frontmatter, sapuan lima placeholder terlarang, no
 verifikasi, langit-langit slicing, resolusi anchor, realitas berkas test, enum `risk:`
 beserta plafonnya, DAG lintas-brief, cakupan `Covers:`/`Fulfills:` atas nomor, dan
 pendaratan migrasi. Jangan menghitung ulang satu pun di antaranya. Nilai yang menuntut
-penilaian: keselarasan invariant `BR-{n}`, pendaratan empat pilar kontrak PRD, kecukupan
+penilaian: keselarasan dengan `SC-{n}` akar, pendaratan empat pilar kontrak PRD, kecukupan
 `## Steps` sebagai perintah eksekusi, dan asumsi aktif yang membentuk langkah.
 ```
 

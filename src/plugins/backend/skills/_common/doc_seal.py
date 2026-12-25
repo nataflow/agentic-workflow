@@ -8,7 +8,7 @@ penulisnya:
 - `root`        — kunci akar: `base_commit` = sha `HEAD` di frontmatter `TASK.md` (24 K6). Rentang kode
                   rantai (`landed_sha`, `done_sha`) dihitung sejak titik ini. Idempoten; `base_commit` yang
                   tidak sah → FAIL.
-- `approve`     — `BRD.md`/`PRD.md` → `status: APPROVED`, `approved_seal` (sidik isi yang disetujui),
+- `approve`     — `PRD.md` → `status: APPROVED`, `approved_seal` (sidik isi yang disetujui),
                   `approved_at`, `approval` (jawaban user), lalu centang hop ledger `## Chain`
                   `@ APPROVED <sidik12>` (24 K8). Satu-satunya jalur tulis `APPROVED`.
 - `lock-briefs` — kunci batch brief sesudah self-review lolos: `sidik_kontrak` (sidik `verify_scope.brief_contract`)
@@ -53,9 +53,9 @@ from precondition_lib import (  # noqa: E402
 from verify_scope import SIDIK_FIELD, contract_sidik  # noqa: E402
 
 PREFIX = "backenddev"
-DOC_HOPS = {"BRD": "BRD.md", "PRD": "PRD.md"}
+DOC_HOPS = {"PRD": "PRD.md"}                    # baris ledger `BRD` taskdir lama tidak dibaca (48 D9)
 LIVE_BRIEFS = ("READY", "DONE", "BLOCKED")   # SUPERSEDED tidak dieksekusi lagi dan tidak menahan rantai
-_LEDGER = re.compile(r"^- \[(?P<mark>[ xX~])\] (?P<hop>BRD|PRD|BRIEF)\b(?P<mid>.*?)(?P<tail>[ \t]+@[ \t].*)?$")
+_LEDGER = re.compile(r"^- \[(?P<mark>[ xX~])\] (?P<hop>PRD|BRIEF)\b(?P<mid>.*?)(?P<tail>[ \t]+@[ \t].*)?$")
 _WAS = re.compile(r"\(was (?P<old>[^)]+)\)")
 
 

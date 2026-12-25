@@ -30,7 +30,7 @@ Ukuran perubahan kecil bukan alasan melewati gerbang. Subagent yang sedang berja
 
 ### Approval Bukan Pengecualian:
 
-Persetujuan user atas `BRD.md` atau `PRD.md` diminta dan diproses `backend:analyst` di dalam fase planning, bukan di gerbang. Gerbang tidak aktif untuk approval dokumen dan tidak memicu hop berikutnya; rantai berlanjut di dalam `analyst` sampai brief `READY` terbit.
+Persetujuan user atas `PRD.md` diminta dan diproses `backend:analyst` di dalam fase planning, bukan di gerbang. Gerbang tidak aktif untuk approval dokumen dan tidak memicu hop berikutnya; rantai berlanjut di dalam `analyst` sampai brief `READY` terbit.
 
 ______________________________________________________________________
 
@@ -38,7 +38,7 @@ ______________________________________________________________________
 
 Satu artefak melewati **dua** titik kunci yang berbeda pemiliknya: draft diserahkan penulisnya, approval dimateraikan `backend:analyst`. Dokumen taskdir tidak di-commit (bagian 3), jadi "kunci" di sini berarti materai di disk, bukan commit.
 
-- **Draft Milik Penulis**: `business-analysis` / `system-analysis` menyelesaikan dokumen dalam `status: DRAFT`, menjalankan self-review mandiri (via subagent `brd-reviewer` / `prd-reviewer`), lalu — bila self-review `Approved` — menyerahkan draft-nya ke `analyst` apa adanya di disk. Bukti self-review adalah blok reviewer di `{taskdir}/.explore/review/<brd|prd>.md`.
+- **Draft Milik Penulis**: `system-analysis` menyelesaikan dokumen dalam `status: DRAFT`, menjalankan self-review mandiri (via subagent `prd-reviewer`), lalu — bila self-review `Approved` — menyerahkan draft-nya ke `analyst` apa adanya di disk. Bukti self-review adalah blok reviewer di `{taskdir}/.explore/review/prd.md`.
 - **Approval Milik `analyst`**: Penulis dilarang menulis `status: APPROVED` dalam keadaan apa pun **dan dilarang meminta persetujuan user atas dokumennya sendiri**; gerbang tidak pernah menuliskannya dan tidak pernah memintanya. Satu dokumen karenanya melewati tepat satu gerbang keputusan user, bukan dua. Prosedur lengkapnya — predikat masuk berupa verdict reviewer, anggaran `## Open questions`, ringkasan eksekutif, `AskUserQuestion`, dan materai approval `doc_seal.py approve` — adalah rumah kanonik `analyst/references/chain-rules.md` bagian 4.
 - **Brief Bebas Approval**: Dokumen `brief-*.md` lahir langsung dengan `status: READY`, dan dikunci `plan` lewat `doc_seal.py lock-briefs` (sidik kontrak per brief) setelah self-review batch via subagent `brief-reviewer` lolos. Brief tidak pernah memiliki `status: DRAFT` maupun `status: APPROVED`, sehingga hanya melewati satu titik kunci.
 
@@ -56,8 +56,8 @@ Dokumen taskdir (`backenddev/docs/<taskdir>/`) diabaikan git dan tidak pernah di
 | `backenddev/docs/<taskdir>/TASK.md` saat amandemen gerbang | Amandemen akar disetujui user (`gate-lifecycle.md` bagian 1a) | `tech-lead` | suntingan disk lolos `validate_doc.py --kind task`; `base_commit` tetap |
 | `backenddev/docs/<taskdir>/TASK.md` saat eskalasi chain | Transisi chain dieksekusi | **`analyst`** | suntingan disk + `chain_counters.py --bump chain_transition` |
 | `backenddev/docs/<taskdir>/TASK.md` saat ledger ditutup | Hop `BRIEF` dicentang di Fase 6 langkah 0 | **`analyst`** | `doc_seal.py tick --hop BRIEF` |
-| `backenddev/docs/<taskdir>/BRD.md` / `PRD.md` draft | Self-review `brd-reviewer` / `prd-reviewer` lolos | **`business-analysis`** / **`system-analysis`** | tanpa materai — draft final di disk, bukti di `.explore/review/<brd\|prd>.md` |
-| `BRD.md` / `PRD.md` saat `APPROVED` | Persetujuan eksplisit user | **`analyst`** | `doc_seal.py approve --doc <BRD\|PRD>` — `approved_seal` + centang ledger |
+| `backenddev/docs/<taskdir>/PRD.md` draft | Self-review `prd-reviewer` lolos | **`system-analysis`** | tanpa materai — draft final di disk, bukti di `.explore/review/prd.md` |
+| `PRD.md` saat `APPROVED` | Persetujuan eksplisit user | **`analyst`** | `doc_seal.py approve --doc PRD` — `approved_seal` + centang ledger |
 | `backenddev/docs/<taskdir>/brief-*.md` | Self-review `brief-reviewer` BRIEF batch lolos | **`plan`** | `doc_seal.py lock-briefs` — `sidik_kontrak` tiap brief `READY` |
 | `backenddev/issues/<file>.md` + `README.md` | Laporan audit selesai ditulis | `tech-lead` | commit `docs(audit): record findings for <target>` |
 | `backenddev/docs/<taskdir>/RCA.md` | Root cause disetujui user / `INCONCLUSIVE` | `debug` | tanpa materai — final di disk |
@@ -68,7 +68,7 @@ Dokumen taskdir (`backenddev/docs/<taskdir>/`) diabaikan git dan tidak pernah di
 | Pencabutan `{taskdir}/HALT.md` ber-`verdict: SCOPE` (atau `SYMBOL` sebelum 0.25.0) | User menerima commit di luar scope | `tech-lead` | `python3 «doc_seal.py» cabut-halt --taskdir <taskdir> --alasan "scope diterima user"` — `status: DICABUT`, berkas tetap |
 | `{taskdir}/REPORT.md` | Laporan rantai selesai ditulis | **`report`** | tanpa materai — final di disk |
 
-*Aturan kunci penulis artefak*: `business-analysis` dan `system-analysis` menyerahkan draft **hanya** setelah self-review subagent reviewer masing-masing (`brd-reviewer`, `prd-reviewer`) berstatus `Approved`; `plan` menjalankan `doc_seal.py lock-briefs` **hanya** setelah `brief-reviewer` `Approved`. Tak satu pun menulis `status: APPROVED`.
+*Aturan kunci penulis artefak*: `system-analysis` menyerahkan draft **hanya** setelah self-review subagent `prd-reviewer` berstatus `Approved`; `plan` menjalankan `doc_seal.py lock-briefs` **hanya** setelah `brief-reviewer` `Approved`. Tak satu pun menulis `status: APPROVED`.
 
 *Aturan tanpa-approval*: penguncian batch brief berangkat begitu self-review reviewer berstatus `Approved`, tanpa menunggu persetujuan user, `analyst`, gerbang, maupun main loop. Penolakan user atas sebuah dokumen hanya menahan `status: APPROVED`.
 
@@ -94,9 +94,9 @@ Framing wajib memuat: Path Eksplisit, Batas Scope Sempit, Acceptance Criteria di
 
 ### B. Lane `PLANNING` → `analyst` (kontrak belum pasti)
 
-> Rancang dan terbitkan brief untuk penambahan endpoint split order. **Taskdir**: `backenddev/docs/2608221000-order-split/` **Risk Level**: `BREAKING`. **Evidence**: `internal/order/handler.go:58`, `internal/order/entity.go:22`. **File Scope**: `internal/order/`, `db/migrations/`. **Acceptance Criteria**: `TASK.md` terkunci, tiap hop ledger `## Chain` tercentang beserta sidiknya — hop `BRIEF` termasuk, tiap artefak rancangan yang tercantum di ledger itu berstatus `APPROVED`, seluruh brief `READY` terkunci, vonis gerbang `READY_FOR_IMPLEMENTATION` (15/15 predikat). **Stop Condition**: Approval dokumen ditolak user dua kali pada hop yang sama → BERHENTI.
+> Rancang dan terbitkan brief untuk penambahan endpoint split order. **Taskdir**: `backenddev/docs/2608221000-order-split/` **Risk Level**: `BREAKING`. **Evidence**: `internal/order/handler.go:58`, `internal/order/entity.go:22`. **File Scope**: `internal/order/`, `db/migrations/`. **Acceptance Criteria**: `TASK.md` terkunci, tiap hop ledger `## Chain` tercentang beserta sidiknya — hop `BRIEF` termasuk, tiap artefak rancangan yang tercantum di ledger itu berstatus `APPROVED`, seluruh brief `READY` terkunci, vonis gerbang `READY_FOR_IMPLEMENTATION` (11/11 predikat). **Stop Condition**: Approval dokumen ditolak user dua kali pada hop yang sama → BERHENTI.
 
-Gerbang tidak memilih panjang rantai di framing ini: kedua contoh memakai lane yang sama, dan `analyst` menurunkan chain-nya sendiri dari dua sumbu `analyst/references/chain-rules.md` bagian 1.1-1.3 atas `Risk Level` beserta `Evidence` di atas. `Risk Level: BREAKING` tidak dengan sendirinya menuntut BRD — kebutuhan BRD diputuskan sumbu bisnis, bukan oleh pecahnya kontrak teknis.
+Gerbang tidak memilih panjang rantai di framing ini: kedua contoh memakai lane yang sama, dan `analyst` menurunkan chain-nya sendiri dari dua sumbu `analyst/references/chain-rules.md` bagian 1.1-1.3 atas `Risk Level` beserta `Evidence` di atas. `Risk Level: BREAKING` menuntut PRD (sumbu kontrak butir 1) tetapi tidak dengan sendirinya mengaktifkan sumbu bisnis: aturan bisnis yang belum disepakati dinilai terpisah dan menghentikan rantai ke tiket (`BUTUH_TIKET_ANALYST`), bukan menambah dokumen.
 
 ### B-1. Lane `PLANNING` → `analyst` (perbaikan temuan terpilih)
 
@@ -111,12 +111,12 @@ Slot `Finding Source` hadir hanya pada framing ini, dan `analyst` meneruskannya 
 Kontrak serah-terima tiket (`ticket_source`):
 
 1. **Nilai**: path `analyst/tickets/<YYMMDDhhmm>-<slug>/TICKET.md` (atau tiket cepat, butir 7) relatif root repo, diteruskan apa adanya. Dilarang disimpulkan dari isi `request`: permintaan yang tampak seperti kartu tiket tanpa path → tanyakan path-nya lewat `AskUserQuestion`. Terisi → `request` = kartu tiket (H1 sampai akhir `## Lampiran`) apa adanya.
-2. **Namespace**: kartu menulis `AC-{n}`/`BR-{n}`; di seluruh artefak backend keduanya dirujuk `TAC-{n}`/`TBR-{n}` agar tidak bertabrakan dengan `AC-{n}` PRD dan `BR-{n}` BRD. Kartu analyst tidak diubah.
+2. **Namespace**: kartu menulis `AC-{n}`/`BR-{n}`; di seluruh artefak backend keduanya dirujuk `TAC-{n}`/`TBR-{n}` agar tidak bertabrakan dengan `AC-{n}` PRD. Kartu analyst tidak diubah.
 3. **Fase 1 butir 4**: tiap `TAC-{n}` dihitung satu permukaan yang disebut `request`.
 4. **Syarat tiket**: frontmatter `status: READY` dan `elicitation: CLOSED`; di repo git, commit terakhir yang menyentuh berkas bersubjek `docs(ticket): kunci TICKET <slug> READY` atau `docs(ticket): ref TICKET <slug>` dan berkasnya bersih. Penilainya prasyarat `task` check 7, bukan gerbang.
-5. **Jalur**: gerbang → `analyst` (slot `Ticket Source`) → `task` (keterpikulan `TAC-{n}`) dan, bila sumbu bisnis tetap aktif, `business-analysis` (serap `TBR-{n}`); `analyst/references/chain-rules.md` bagian 1.1 dan 2.1.
+5. **Jalur**: gerbang → `analyst` (slot `Ticket Source`) → `task` (keterpikulan `TAC-{n}`) dan, pada hop `PRD`, `system-analysis` (rujukan `TAC-{n}`/`TBR-{n}` di kolom `Dasar`); `analyst/references/chain-rules.md` bagian 1.1 dan 2.1. Sumbu bisnis yang tetap aktif di luar isi tiket menghentikan rantai (`BUTUH_TIKET_ANALYST`): tiketnya diubah lewat `analyst:intake`.
 6. **Tiket `TECH`** (frontmatter `type: TECH`, dari lead engineer): kartu teknis tanpa `BR-{n}`; `D-{n}` (keputusan) dan `C-{n}` (batasan) dirujuk `TD-{n}`/`TC-{n}` dan dihitung sudah disepakati, sama seperti `TBR-{n}`. Bukti `path:baris` di `## Kondisi Saat Ini` adalah **titik awal**, bukan kebenaran final: Fase 1 tetap membuktikan permukaan dari kode sekarang, dan baris yang bergeser tidak membatalkan tiket. Klaim kondisi yang tidak lagi benar, atau `TC-{n}` yang tidak dapat dijaga → BERHENTI dan kembalikan ke `analyst:spec` (reopen), bukan dilanggar diam-diam. `Kondisi Target` tiket mengikat hasil akhir, tidak mengikat urutan brief. Risk tetap diputuskan Keputusan 2 dari kode, bukan dari `category` tiket.
-7. **Tiket cepat `backend:ticket`** (Langkah 40, frontmatter `kind: backend-ticket`): path `backenddev/tickets/<YYMMDDhhmm>-<slug>/TICKET.md`, hidup di disk tanpa commit. `request` = seluruh kartu (H1 sampai akhir `## Dampak Kontrak`). Hanya `AC-{n}` (→ `TAC-{n}`), tanpa `BR-{n}`. Syaratnya `status: READY` dengan `approved_seal` cocok, tanpa `elicitation` dan tanpa subjek commit. Bukti `## Kondisi Sekarang` adalah titik awal seperti butir 6; `## Dampak Kontrak` adalah fakta, bukan risk — Keputusan 2 tetap memutuskan dari kode. Dampak `aditif` yang deltanya tertulis di `## Perubahan` dihitung kontrak tersepakati, sehingga `analyst` tidak menerbitkan PRD karenanya (`analyst/references/chain-rules.md` bagian 1.2, B4); gerbang tetap meneruskan `risk` apa adanya. Tiket bersalinan kontrak fullstack (`contract_seal`, Langkah 44) dihitung kontrak tersepakati untuk endpoint dan aturan di salinan `CONTRACT.md`-nya, termasuk sifat `berubah` (`chain-rules.md` bagian 1.2, 44 F8); salinan yang berubah membuat check 7 FAIL. Klaim yang tidak lagi benar → BERHENTI, kembalikan ke `backend:ticket` (`ticket.py reopen`). Jalur sama dengan butir 5.
+7. **Tiket cepat `backend:ticket`** (Langkah 40, frontmatter `kind: backend-ticket`): path `backenddev/tickets/<YYMMDDhhmm>-<slug>/TICKET.md`, hidup di disk tanpa commit. `request` = seluruh kartu (H1 sampai akhir `## Dampak Kontrak`). Hanya `AC-{n}` (→ `TAC-{n}`), tanpa `BR-{n}`. Syaratnya `status: READY` dengan `approved_seal` cocok, tanpa `elicitation` dan tanpa subjek commit. Bukti `## Kondisi Sekarang` adalah titik awal seperti butir 6; `## Dampak Kontrak` adalah fakta, bukan risk — Keputusan 2 tetap memutuskan dari kode. Delta kontrak yang tertulis konkret di `## Perubahan` — endpoint, field, transisi status, validasi lintas-field, permission; apa pun jenis `## Dampak Kontrak`-nya (48 D3) — dihitung kontrak tersepakati, sehingga `analyst` tidak menerbitkan PRD karenanya (`analyst/references/chain-rules.md` bagian 1.2, B4); `risk: BREAKING` tetap menuntut PRD, yang lalu menyalin delta itu tanpa merundingkannya ulang (48 D7); gerbang tetap meneruskan `risk` apa adanya. Tiket bersalinan kontrak fullstack (`contract_seal`, Langkah 44) dihitung kontrak tersepakati untuk endpoint dan aturan di salinan `CONTRACT.md`-nya, termasuk sifat `berubah` (`chain-rules.md` bagian 1.2, 44 F8); salinan yang berubah membuat check 7 FAIL. Klaim yang tidak lagi benar → BERHENTI, kembalikan ke `backend:ticket` (`ticket.py reopen`). Jalur sama dengan butir 5.
 
 ### C. Lane `AUDIT_SWEEP` → `audit`
 
@@ -124,7 +124,7 @@ Kontrak serah-terima tiket (`ticket_source`):
 
 ### D. Framing Hop di Dalam Fase Planning
 
-Framing untuk `business-analysis`, `system-analysis`, `task`, dan `plan` tidak disusun gerbang: keempatnya dipanggil `backend:analyst` di Fase 3-nya, dengan parameter yang diturunkan dari `chain` menurut `analyst/references/chain-rules.md` bagian 2. Gerbang dilarang menyusun framing hop maupun memanggil keempat skill itu pada lane `PLANNING`.
+Framing untuk `system-analysis`, `task`, dan `plan` tidak disusun gerbang: ketiganya dipanggil `backend:analyst` di Fase 3-nya, dengan parameter yang diturunkan dari `chain` menurut `analyst/references/chain-rules.md` bagian 2. Gerbang dilarang menyusun framing hop maupun memanggil keempat skill itu pada lane `PLANNING`.
 
 ### E. Subagent Dispatch → `dispatcher/explorer.md` (`code-explorer`)
 
@@ -155,14 +155,14 @@ Tiap skill menutup tugasnya dengan mengembalikan rute ke pemanggil yang berwenan
 | --- | --- |
 | `tech-lead` | User — gerbang tidak punya pemilik orkestrasi di atasnya |
 | `analyst`, `profile`, `debug`, `audit`, `architect` | gerbang `backend:tech-lead` di main loop |
-| `task`, `business-analysis`, `system-analysis`, `plan` | skill `backend:analyst` sebagai pemanggil hop. Dua pengecualian, keduanya di luar lane planning: gerbang memanggil `task` sendiri pada lane `DEFECT_RCA` dan backfill `EXEC_BRIEF`, dan `plan` jalur `RCA` pulang ke gerbang karena gerbang pula yang memberangkatkannya |
+| `task`, `system-analysis`, `plan` | skill `backend:analyst` sebagai pemanggil hop. Dua pengecualian, keduanya di luar lane planning: gerbang memanggil `task` sendiri pada lane `DEFECT_RCA` dan backfill `EXEC_BRIEF`, dan `plan` jalur `RCA` pulang ke gerbang karena gerbang pula yang memberangkatkannya |
 | `document-api` | gerbang `backend:tech-lead`; berkas `docs/api/` menunggu commit gerbang |
 | `report` | skill `backend:architect` |
 | `code-reviewer` | skill `backend:architect` sebagai pendispatch langsung |
-| agent `code-explorer` | Skill pendispatch yang memanggilnya lewat `dispatcher/explorer.md` miliknya sendiri: `tech-lead`, `business-analysis`, `system-analysis`, `plan`, `debug` |
+| agent `code-explorer` | Skill pendispatch yang memanggilnya lewat `dispatcher/explorer.md` miliknya sendiri: `tech-lead`, `system-analysis`, `plan`, `debug` |
 | agent `code-reviewer` | `backend:architect` sebagai pendispatch langsung lewat `architect/dispatcher/reviewer.md` |
 | agent `code-implementor` | `backend:architect` sebagai pendispatch langsung |
-| agent `brd-reviewer`, `prd-reviewer`, `brief-reviewer` | Penulis dokumen yang mendispatchnya langsung: `business-analysis`, `system-analysis`, `plan` |
+| agent `prd-reviewer`, `brief-reviewer` | Penulis dokumen yang mendispatchnya langsung: `system-analysis`, `plan` |
 
 Skill pelaksana dilarang mengarahkan langkah berikutnya sendiri ke skill lain tanpa kembali ke pemilik orkestrasinya.
 

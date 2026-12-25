@@ -27,8 +27,8 @@ def _required(template):
     return mod.slot_table((BE_SKILLS / template).read_text(encoding="utf-8"))
 
 
-def test_sebelas_dispatcher_tercakup():
-    assert len(DISPATCHERS) == 11
+def test_sembilan_dispatcher_tercakup():
+    assert len(DISPATCHERS) == 9
 
 
 @pytest.mark.regression("32 T1")
@@ -78,7 +78,7 @@ def test_kurawal_bukan_slot_dibiarkan_dan_nilai_tidak_dipindai_ulang(tmp_path):
     code, out = _render(tmp_path, "plan/dispatcher/reviewer.md", f"taskdir={TD}", "target={chain}", "ronde=1",
                         "chain=PRD_BRIEF")
     body = (tmp_path / out["out"]).read_text(encoding="utf-8")
-    assert code == 0 and "BR-{n}" in body and "Review dokumen brief berikut: `{chain}`" in body
+    assert code == 0 and "SC-{n}" in body and "Review dokumen brief berikut: `{chain}`" in body
 
 
 @pytest.mark.regression("32 T1")
@@ -122,7 +122,7 @@ def test_agent_membaca_prompt_berkas_dan_skill_merender():
             assert "Rincian tugas Anda ada di" not in agent.read_text(encoding="utf-8"), agent.name
             continue
         assert "**Prompt berupa rujukan berkas (32 T1).**" in agent.read_text(encoding="utf-8"), agent.name
-    for skill in ("tech-lead", "system-analysis", "plan", "business-analysis", "debug", "architect"):
+    for skill in ("tech-lead", "system-analysis", "plan", "debug", "architect"):
         text = (BE_SKILLS / skill / "SKILL.md").read_text(encoding="utf-8")
         assert "render_prompt.py" in text, skill
         assert not re.search(r"[Mm]uat (template|`dispatcher)", text), skill

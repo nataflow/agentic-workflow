@@ -35,11 +35,12 @@ def test_chain_asing_di_task_json_tetap_valid(repo):
     assert checks[5]["status"] == "FAIL" and "PRD_CONVERSION" in checks[5]["summary"]
 
 
-def test_chain_huruf_kecil_mendeteksi_brd_nyasar(repo):
-    task(repo, "prd_brief")
-    write_files(repo, {f"{TD}/BRD.md": "# BRD\n"})
+def test_chain_huruf_kecil_mendeteksi_prd_nyasar(repo):
+    task(repo, "brief")
+    write_files(repo, {f"{TD}/PRD.md": "# PRD\n", f"{TD}/BRD.md": "# BRD lama\n"})
     _, checks = run(repo, "--risk", "MAJOR")
-    assert checks[5]["status"] == "FAIL" and "BRD.md" in checks[5]["summary"]
+    assert checks[5]["status"] == "FAIL" and "PRD.md" in checks[5]["summary"]
+    assert "BRD.md" not in checks[5]["summary"], "BRD.md peninggalan taskdir lama tidak dinilai (48 D9)"
 
 
 def test_parameter_chain_asing(repo):

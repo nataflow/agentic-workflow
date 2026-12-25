@@ -109,7 +109,7 @@ def _hops_in(text):
 def test_j2_penulis_journey_memakai_hop_sah():
     mod = load_module(JOURNEY, "be_journey_30_j2")
     found = {
-        "analyst/SKILL.md": {"<BRD|PRD>", "READY"},
+        "analyst/SKILL.md": {"PRD", "READY"},
         "architect/SKILL.md": {"ARCHITECT"},
         "tech-lead/references/gate-lifecycle.md": {"TECH_LEAD"},
     }

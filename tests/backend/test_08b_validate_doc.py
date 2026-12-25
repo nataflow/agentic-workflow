@@ -1,6 +1,6 @@
-"""B12-A — `validate_doc.py` menagih butir mekanis self-test TASK/BRD/PRD.
+"""B12-A — `validate_doc.py` menagih butir mekanis self-test TASK/PRD (BRD dicabut, 48 D1).
 
-Fixture positif = contoh terisi ketiga template (diekstrak langsung, jadi contoh dan validator tidak
+Fixture positif = contoh terisi kedua template (diekstrak langsung, jadi contoh dan validator tidak
 bisa bergeser diam-diam). Contoh PRD sengaja dipangkas ke 3 dari 16 dimensi Impact map; fixture
 melengkapi 13 baris sisanya. Tiap test negatif merusak satu hal dan menagih FAIL tepat di check-nya.
 """
@@ -23,7 +23,6 @@ def _example(rel, marker):
 
 
 TASK = _example("task/templates/task-template.md", "## 3. Contoh Terisi")
-BRD = _example("business-analysis/templates/brd-template.md", "## Contoh terisi")
 PRD = _example("system-analysis/templates/prd-template.md", "## Contoh terisi")
 PRD_FULL = PRD.replace(
     "| 3 | Transisi lifecycle | terdampak | `internal/order/state.go:27` | Task breakdown #1 |\n",
@@ -35,7 +34,7 @@ PRD_FULL = PRD.replace(
 def repo(make_repo):
     return make_repo({"internal/order/service.go": "package order\n" * 150,
                       "internal/order/state.go": "package order\n" * 30,
-                      f"{TD}/TASK.md": TASK, f"{TD}/BRD.md": BRD, f"{TD}/PRD.md": PRD_FULL})
+                      f"{TD}/TASK.md": TASK, f"{TD}/PRD.md": PRD_FULL})
 
 
 def vd(repo, kind, *args):
@@ -50,7 +49,7 @@ def fails(checks):
     return sorted(cid for cid, c in checks.items() if c["status"] == "FAIL")
 
 
-@pytest.mark.parametrize("kind, args", [("task", ("--fresh",)), ("brd", ()), ("prd", ())])
+@pytest.mark.parametrize("kind, args", [("task", ("--fresh",)), ("prd", ())])
 def test_contoh_template_lolos(repo, kind, args):
     checks = vd(repo, kind, *args)
     assert fails(checks) == [], {k: c["summary"] for k, c in checks.items() if c["status"] == "FAIL"}
@@ -121,62 +120,13 @@ def test_task_finding_source(repo):
     assert "T3a" not in fails(vd(repo, "task", "--finding-source", src))
 
 
-# --- BRD -------------------------------------------------------------------------------------
-
-@pytest.mark.parametrize("old, new, cid", [
-    ("requester: Pemilik toko (via CS)\n", "", "B1"),
-    ("## Target state", "## Target State", "B1"),
-    ("**BR-2**", "**BR-3**", "B2"),
-    ("Pensiun: tidak ada", "Pensiun: BR-2 → BR-3 (makna berubah)", "B2"),
-    ("Observasi kode: `internal/order/state.go:27`", "`internal/order/state.go:27`", "B3"),
-    ("Tidak ada pertanyaan terbuka", "", "B5"),
-    ("Tidak ada pertanyaan terbuka", "- **Apakah refund ikut?** — terdampak: `## Business rules`; sementara dipakai: tidak", "B6"),
-    ("Tidak ada pertanyaan terbuka", "- **Apakah refund ikut?** — sementara dipakai: tidak", "B6"),
-    ("digerakkan: SC-1", "digerakkan: SC-9", "B7a"),
-    ("; digerakkan: SC-1", "", "B7a"),
-    ("**EC-1** [status-eksternal]", "**EC-1** [race]", "B8"),
-    ("`timeout` — tidak ada alokasi berbatas waktu", "", "B8"),
-    ("(sistem)", "(integrasi)", "B9"),
-    ("- **Pembeli** (terlarang)", "- **Pembeli** (primer)", "B9"),
-    ("- Operasional: ±2 jam kerja CS per minggu untuk pembatalan manual\n", "", "B10"),
-    ("Terjadi insidental, ±20", "Terjadi ±20", "B10"),
-    ("## Business metrics", "## Success criteria", "B11"),
-])
-def test_brd_rusak(repo, old, new, cid):
-    assert old in BRD
-    write_files(repo, {f"{TD}/BRD.md": BRD.replace(old, new, 1)})
-    assert cid in fails(vd(repo, "brd"))
-
-
-def test_brd_pensiun_sah(repo):
-    text = BRD.replace("- **BR-2**: Pembatalan", "- **BR-3**: Pembatalan").replace(
-        "Pensiun: tidak ada", "Pensiun: BR-2 → BR-3 (gudang tujuan berubah)")
-    write_files(repo, {f"{TD}/BRD.md": text})
-    assert "B2" not in fails(vd(repo, "brd"))
-
-
-def test_brd_user_generik_hanya_warn(repo):
-    write_files(repo, {f"{TD}/BRD.md": BRD.replace("(primer) — boleh:", "(primer) — boleh: seperti user lain,")})
-    checks = vd(repo, "brd")
-    assert checks["B9"]["status"] == "WARN" and "B9" not in fails(checks)
-
-
-def test_brd_tanpa_task_digerakkan_strip(repo):
-    (repo / TD / "TASK.md").unlink()
-    assert "B7a" in fails(vd(repo, "brd"))
-    write_files(repo, {f"{TD}/BRD.md": BRD.replace("digerakkan: SC-1", "digerakkan: —")})
-    assert "B7a" not in fails(vd(repo, "brd"))
-
-
 # --- PRD -------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("old, new, cid", [
-    ("| test otomatis | BR-1, EC-1 | SC-2 |", "| test otomatis | BR-1 | SC-2 |", "P2"),
-    ("| test otomatis | BR-1, EC-1 | SC-2 |", "| test otomatis | BR-1, EC-1, BR-7 | SC-2 |", "P1"),
     ("| SC-1, SC-3 |", "| SC-1 |", "P3"),
-    ("| test otomatis | BR-1, EC-1 | SC-2 |", "| diuji manual | BR-1, EC-1 | SC-2 |", "P5"),
-    ("| test otomatis | BR-1, EC-1 | SC-2 |", "| QA manual: jalankan `TestCancelFulfilled` | BR-1, EC-1 | SC-2 |", "P5"),
-    ("source_brd: backenddev", "source: backenddev", "P6"),
+    ("| test otomatis | TBR-1, TAC-2 | SC-2 |", "| diuji manual | TBR-1, TAC-2 | SC-2 |", "P5"),
+    ("| test otomatis | TBR-1, TAC-2 | SC-2 |", "| QA manual: jalankan `TestCancelFulfilled` | TBR-1, TAC-2 | SC-2 |", "P5"),
+    ("title: Pembatalan order berstatus PAID\n", "", "P6"),
     ("## Migration requirements", "## Migration", "P6"),
     ("| 3 | Transisi lifecycle | terdampak | `internal/order/state.go:27` | Task breakdown #1 |",
      "| 3 | Transisi lifecycle | terdampak | `internal/order/state.go:27` | Task breakdown #9 |", "P7"),
@@ -186,6 +136,7 @@ def test_brd_tanpa_task_digerakkan_strip(repo):
     ("Tidak perlu — kolom", "TBD — kolom", "P8"),
     ("Tidak ada — semua pertanyaan terjawab",
      "- **Batas refund?** — terdampak: `## Task breakdown`; sementara dipakai: tanpa refund", "P9"),
+    ("Tidak ada — semua pertanyaan terjawab", "- **Batas refund?** — sementara dipakai: tanpa refund", "P9"),
     ("Tidak ada — semua pertanyaan terjawab",
      "- **Kode izin?** — terdampak: `## Validation policy`; sementara dipakai: `ORDER_CANCEL`", "P9b"),
     ("`internal/order` · state", "`internal/order/state.go`", "P10"),
@@ -197,24 +148,29 @@ def test_prd_rusak(repo, old, new, cid):
     assert cid in fails(vd(repo, "prd"))
 
 
-def test_prd_br_disanggah_menutup_p1(repo):
-    text = PRD_FULL.replace("| test otomatis | BR-1, BR-2 | SC-1, SC-3 |", "| test otomatis | BR-1 | SC-1, SC-3 |")
-    text = text.replace("| PAID | CANCELLED | pemilik toko | `stock_deducted_at` kosong | stok tiap item dikembalikan | BR-1, BR-2 |",
-                        "| PAID | CANCELLED | pemilik toko | `stock_deducted_at` kosong | stok tiap item dikembalikan | BR-1 |")
-    text = text.replace("Tidak ada — semua pertanyaan terjawab",
-                        "- **BR-DISANGGAH: BR-2** — alasan: stok dikembalikan job terpisah; sementara dipakai: stok tetap")
-    write_files(repo, {f"{TD}/PRD.md": text})
-    assert "P1" not in fails(vd(repo, "prd"))
-
-
-def test_prd_tanpa_brd_melewati_p1_p2(repo):
-    text = PRD_FULL.replace("source_brd: backenddev/docs/2609051000-order-cancel-paid/BRD.md",
-                            "source_brd: tidak ada — sumbu bisnis nol")
-    write_files(repo, {f"{TD}/PRD.md": text})
-    (repo / TD / "BRD.md").unlink()
+def test_prd_source_brd_lama_tidak_ditagih(repo):
+    """48 D6: PRD draft taskdir lama masih membawa `source_brd`; kuncinya diabaikan, P1/P2 tidak ada lagi."""
+    write_files(repo, {f"{TD}/PRD.md": PRD_FULL.replace("status: DRAFT", "source_brd: tidak ada — sumbu bisnis nol\nstatus: DRAFT")})
     checks = vd(repo, "prd")
-    assert checks["P1"]["status"] == "PASS" and "dilewati" in checks["P1"]["summary"]
-    assert fails(checks) == []
+    assert fails(checks) == [] and "P1" not in checks and "P2" not in checks
+    assert checks["P11"]["status"] == "MANUAL"
+
+
+def test_kind_brd_ditolak(repo):
+    """48 D1: `--kind brd` bukan pilihan lagi (argparse exit 2), sekalipun `BRD.md` lama ada di taskdir."""
+    write_files(repo, {f"{TD}/BRD.md": "---\nstatus: APPROVED\n---\n# BRD: lama\n"})
+    assert run_script(VD, "--kind", "brd", "--taskdir", TD, "--root", str(repo)).returncode == 2
+    assert fails(vd(repo, "prd")) == []                # BRD.md lama tidak ikut dibaca
+
+
+def test_task_chain_lama_dibaca_prd_brief(repo):
+    """48 D9: akar taskdir lama (`BRD_PRD_BRIEF`, ledger berbaris BRD) tetap lolos T8a; akar baru ditolak."""
+    lama = TASK.replace("chain: PRD_BRIEF", "chain: BRD_PRD_BRIEF").replace(
+        "- [ ] PRD", "- [x] BRD   — backend:business-analysis → BRD.md @ APPROVED a1b2c3d4e5f6\n- [ ] PRD")
+    assert "chain: BRD_PRD_BRIEF" in lama and "- [x] BRD" in lama
+    write_files(repo, {f"{TD}/TASK.md": lama})
+    assert "T8a" not in fails(vd(repo, "task"))
+    assert "T8a" in fails(vd(repo, "task", "--fresh"))
 
 
 def test_crlf_dan_bom(repo):
@@ -225,10 +181,3 @@ def test_crlf_dan_bom(repo):
 def test_placeholder_di_code_fence_diabaikan(repo):
     write_files(repo, {f"{TD}/TASK.md": TASK.replace("## Out of Scope", "```\nTODO <slot>\n```\n\n## Out of Scope")})
     assert "T7" not in fails(vd(repo, "task"))
-
-
-def test_prd_br_brd_tak_tercakup(repo):
-    write_files(repo, {f"{TD}/BRD.md": BRD.replace("\n\nPensiun: tidak ada",
-                                                    "\n- **BR-3**: Pembatalan dicatat di audit log\n\nPensiun: tidak ada")})
-    checks = vd(repo, "prd")
-    assert "P1" in fails(checks) and "BR-3" in checks["P1"]["summary"]

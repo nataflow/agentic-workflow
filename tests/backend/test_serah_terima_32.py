@@ -40,7 +40,8 @@ def test_sisa_brief_draft_tetap_resume_brief(chain_repo):
 
 
 @pytest.mark.regression("32 H4")
-def test_brd_approved_prd_belum_berangkat_resume_prd(chain_repo):
+def test_taskdir_lama_brd_approved_resume_prd(chain_repo):
+    """48 D9: taskdir lama `BRD_PRD_BRIEF` tetap dilanjutkan; baris ledger `BRD` tidak dibaca."""
     _task(chain_repo, "BRD_PRD_BRIEF", "- [x] BRD — backend:business-analysis → BRD.md @ APPROVED a1b2c3d\n"
                                        "- [ ] PRD — backend:system-analysis → PRD.md\n"
                                        "- [ ] BRIEF — backend:plan → brief-*.md\n")

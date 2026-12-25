@@ -44,9 +44,9 @@ def test_unknown_key_rejected(chain_repo):
 
 
 def test_check_reports_over_ceiling(chain_repo):
-    _task(chain_repo, TASK + "\n## Counters\n\n| Kunci | Nilai | Plafon |\n|---|---|---|\n| oq_return:BRD | 3 | 2 |\n")
+    _task(chain_repo, TASK + "\n## Counters\n\n| Kunci | Nilai | Plafon |\n|---|---|---|\n| oq_return:PRD | 3 | 2 |\n")
     out = _run(chain_repo, "--check")
-    assert out.returncode == 1 and "oq_return:BRD" in out.stdout
+    assert out.returncode == 1 and "oq_return:PRD" in out.stdout
 
 
 def test_reset_hop_clears_reopened_and_downstream(chain_repo):

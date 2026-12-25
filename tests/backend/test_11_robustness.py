@@ -445,27 +445,26 @@ import sys         # noqa: E402
 from conftest import be_profile, load_module  # noqa: E402
 
 SA = "system-analysis/scripts/check_preconditions.py"
-BA = "business-analysis/scripts/check_preconditions.py"
 PLAN_PRE = "plan/scripts/check_preconditions.py"
 TASK_PRE = "task/scripts/check_preconditions.py"
 TECH = "tech-lead/scripts/check_preconditions.py"
 TD2 = "backenddev/docs/2601011200-refund"
 
 
-LEDGER = ("## Chain\n\n- [ ] BRD   — backend:business-analysis → BRD.md\n"
-          "- [ ] PRD   — backend:system-analysis  → PRD.md\n- [ ] BRIEF — backend:plan             → brief-*.md\n")
+LEDGER = ("## Chain\n\n- [ ] PRD   — backend:system-analysis  → PRD.md\n"
+          "- [ ] BRIEF — backend:plan             → brief-*.md\n")
 
 
 @pytest.fixture
 def spec_repo(make_repo):
-    """Taskdir `refund` ber-TASK `chain: BRD_PRD_BRIEF` (akar terkunci di disk, Langkah 24) di branch `feat/refund`."""
+    """Taskdir `refund` ber-TASK `chain: PRD_BRIEF` (akar terkunci di disk, Langkah 24) di branch `feat/refund`."""
     root = make_repo({"src/a.go": "package a\n"})
     git(root, "checkout", "-q", "-b", "main")
     be_profile(root, "go")
     commit(root, "init")
     base = git(root, "rev-parse", "HEAD").strip()
     write_files(root, {"backenddev/docs/.gitignore": "*\n",
-                       f"{TD2}/TASK.md": f"---\nchain: BRD_PRD_BRIEF\nrisk: MAJOR\nbase_commit: {base}\n---\n# T\n\n{LEDGER}"})
+                       f"{TD2}/TASK.md": f"---\nchain: PRD_BRIEF\nrisk: MAJOR\nbase_commit: {base}\n---\n# T\n\n{LEDGER}"})
     git(root, "checkout", "-q", "-b", "feat/refund")
     return root
 
@@ -474,61 +473,54 @@ def sa_c(repo, *extra):
     return checks(repo, SA, "--root", str(repo), "--taskdir", TD2, "--risk-level", "MAJOR", *extra)
 
 
-BRD_OK = "---\ntitle: Refund\nrequester: ops\nstatus: APPROVED\n---\n# BRD\n\n## Business rules\n- **BR-1**: x.\n"
+PRD_OK = "---\ntitle: Refund\nstatus: APPROVED\n---\n# PRD\n\n## Validation policy\n- x.\n"
+
+
+def plan_c(repo):
+    return checks(repo, PLAN_PRE, "--root", str(repo), "--taskdir", TD2, "--entry-mode", "PRD", "--chain", "PRD_BRIEF")
 
 
 @pytest.mark.regression("H17")
-def test_h17_brd_approved_tanpa_materai_approve_ditolak(spec_repo):
-    write_files(spec_repo, {f"{TD2}/BRD.md": BRD_OK})                        # APPROVED tulisan tangan
-    c = sa_c(spec_repo)[1]
-    assert c["status"] == "FAIL" and "tanpa `approved_seal`" in c["summary"], c
-    write_files(spec_repo, {f"{TD2}/BRD.md": BRD_OK.replace("status: APPROVED", "status: APPROVED\napproved_seal: "
+def test_h17_prd_approved_tanpa_materai_approve_ditolak(spec_repo):
+    write_files(spec_repo, {f"{TD2}/PRD.md": PRD_OK})                        # APPROVED tulisan tangan
+    c = plan_c(spec_repo)[3]
+    assert c["status"] == "FAIL" and "tidak terikat" in c["summary"] and "tanpa `approved_seal`" in c["summary"], c
+    write_files(spec_repo, {f"{TD2}/PRD.md": PRD_OK.replace("status: APPROVED", "status: APPROVED\napproved_seal: "
                                                             + "a" * 64)})
-    c = sa_c(spec_repo)[1]
+    c = plan_c(spec_repo)[3]
     assert c["status"] == "FAIL" and "disunting sesudah approve" in c["summary"], c
 
 
 @pytest.mark.regression("H17")
-def test_h17_brd_disunting_sesudah_approve_ditolak(spec_repo):
-    write_files(spec_repo, {f"{TD2}/BRD.md": BRD_OK.replace("APPROVED", "DRAFT")})
-    r = be_run(spec_repo, SEAL, "approve", "--taskdir", TD2, "--doc", "BRD", "--answer", "Setujui")
+def test_h17_prd_disunting_sesudah_approve_ditolak(spec_repo):
+    write_files(spec_repo, {f"{TD2}/PRD.md": PRD_OK.replace("APPROVED", "DRAFT")})
+    r = be_run(spec_repo, SEAL, "approve", "--taskdir", TD2, "--doc", "PRD", "--answer", "Setujui")
     assert r.returncode == 0, r.stdout
-    assert sa_c(spec_repo)[1]["status"] == "PASS"
-    brd = spec_repo / TD2 / "BRD.md"
-    brd.write_text(brd.read_text().replace("x.", "berubah sesudah approval."))
-    c = sa_c(spec_repo)[1]
+    assert plan_c(spec_repo)[3]["status"] == "PASS"
+    prd = spec_repo / TD2 / "PRD.md"
+    prd.write_text(prd.read_text().replace("x.", "berubah sesudah approval."))
+    c = plan_c(spec_repo)[3]
     assert c["status"] == "FAIL" and "disunting sesudah approve" in c["summary"], c
-
-
-@pytest.mark.regression("H17")
-def test_h17_prd_approved_tanpa_materai_approve_ditolak_plan(spec_repo):
-    write_files(spec_repo, {f"{TD2}/PRD.md": "---\ntitle: R\nsource_brd: x\nstatus: APPROVED\n---\n# PRD\n"})
-    c = checks(spec_repo, PLAN_PRE, "--root", str(spec_repo), "--taskdir", TD2, "--entry-mode", "PRD",
-               "--chain", "BRD_PRD_BRIEF")[3]
-    assert c["status"] == "FAIL" and "tidak terikat" in c["summary"], c
 
 
 @pytest.mark.regression("H18")
 def test_h18_parameter_chain_tidak_boleh_melompati_ledger(spec_repo):
-    c = sa_c(spec_repo, "--chain", "PRD_BRIEF")[1]
-    assert c["status"] == "FAIL" and "berbeda dari parameter PRD_BRIEF" in c["summary"], c
+    c = sa_c(spec_repo, "--chain", "BRIEF")[1]
+    assert c["status"] == "FAIL" and "berbeda dari parameter BRIEF" in c["summary"], c
 
 
 @pytest.mark.regression("H18")
 def test_h18_kunci_chain_ganda_tetap_dilaporkan_walau_parameter_diisi(spec_repo):
-    write_files(spec_repo, {f"{TD2}/TASK.md": "---\nchain: BRD_PRD_BRIEF\nchain: PRD_BRIEF\n---\n# T\n"})
-    assert sa_c(spec_repo, "--chain", "BRD_PRD_BRIEF")[1]["status"] == "FAIL"
-    ba = checks(spec_repo, BA, "--root", str(spec_repo), "--taskdir", TD2, "--chain", "BRD_PRD_BRIEF")[7]
-    assert ba["status"] == "FAIL", ba
+    write_files(spec_repo, {f"{TD2}/TASK.md": "---\nchain: PRD_BRIEF\nchain: BRIEF\n---\n# T\n"})
+    assert sa_c(spec_repo, "--chain", "PRD_BRIEF")[1]["status"] == "FAIL"
 
 
 @pytest.mark.regression("H19")
 def test_h19_perubahan_ter_stage_di_luar_taskdir_ditolak(spec_repo):
     write_files(spec_repo, {"src/a.go": "package a // staged\n"})
     git(spec_repo, "add", "src/a.go")
-    assert "src/a.go" in sa_c(spec_repo)[6]["summary"]
-    ba = checks(spec_repo, BA, "--root", str(spec_repo), "--taskdir", TD2, "--chain", "BRD_PRD_BRIEF")[5]
-    assert ba["status"] == "FAIL" and "src/a.go" in ba["summary"], ba
+    c = sa_c(spec_repo)[6]
+    assert c["status"] == "FAIL" and "src/a.go" in c["summary"], c
 
 
 @pytest.mark.regression("H20")
@@ -563,15 +555,6 @@ def test_h22_index_bertipe_salah_fail_terbaca(spec_repo):
     r = be_run(spec_repo, TECH, "--root", str(spec_repo), "--read-only", "--json")
     c1 = {c["id"]: c for c in json.loads(r.stdout)["checks"]}[1]
     assert "Traceback" not in r.stderr and "wajib string" in c1["summary"], (c1, r.stderr)
-
-
-@pytest.mark.regression("H23")
-def test_h23_source_brd_tidak_ada_padahal_brd_ada_gagal_p1(spec_repo):
-    write_files(spec_repo, {f"{TD2}/BRD.md": BRD_OK,
-                            f"{TD2}/PRD.md": "---\ntitle: R\nsource_brd: tidak ada\nstatus: DRAFT\n---\n# PRD\n"})
-    r = be_run(spec_repo, "_common/validate_doc.py", "--kind", "prd", "--taskdir", TD2, "--root", str(spec_repo), "--json")
-    p1 = {c["id"]: c for c in json.loads(r.stdout)["checks"]}["P1"]
-    assert p1["status"] == "FAIL", p1
 
 
 @pytest.mark.regression("H24")
@@ -630,11 +613,11 @@ def test_h26_gerbang_merutekan_taskdir_tanpa_ledger_ke_rca():
 
 @pytest.mark.regression("H27")
 def test_h27_penolakan_user_menolkan_ronde_reviewer_hop(chain_repo):
-    for key in ("review_round:BRD", "review_round:BRD"):
+    for key in ("review_round:PRD", "review_round:PRD"):
         assert be_run(chain_repo, COUNTERS, "--taskdir", TD, "--bump", key).returncode == 0
-    r = be_run(chain_repo, COUNTERS, "--taskdir", TD, "--bump", "reject:BRD")
-    assert r.returncode == 0 and "review_round:BRD dinolkan" in r.stdout, r.stdout
-    assert be_run(chain_repo, COUNTERS, "--taskdir", TD, "--bump", "review_round:BRD").returncode == 0
+    r = be_run(chain_repo, COUNTERS, "--taskdir", TD, "--bump", "reject:PRD")
+    assert r.returncode == 0 and "review_round:PRD dinolkan" in r.stdout, r.stdout
+    assert be_run(chain_repo, COUNTERS, "--taskdir", TD, "--bump", "review_round:PRD").returncode == 0
     assert be_run(chain_repo, COUNTERS, "--taskdir", TD, "--check").returncode == 0      # bukan tamper
 
 

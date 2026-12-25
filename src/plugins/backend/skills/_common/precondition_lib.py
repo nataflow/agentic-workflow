@@ -167,7 +167,9 @@ def profile_staleness(root: Path, source_root: str) -> Tuple[str, str]:
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[2]          # src/plugins/backend
 TASKDIR_RE = re.compile(r"^backenddev/docs/\d{10}-[a-z0-9-]+$")
-VALID_CHAINS = ("BRD_PRD_BRIEF", "PRD_BRIEF", "BRIEF")
+VALID_CHAINS = ("PRD_BRIEF", "BRIEF")
+# Chain taskdir lama (sebelum 48 D1) dibaca sebagai penggantinya; tidak pernah ditulis (48 D9).
+LEGACY_CHAINS = {"BRD_PRD_BRIEF": "PRD_BRIEF"}
 VALID_RISKS = ("BREAKING", "MAJOR", "MINOR")
 # Tujuh kunci yang ditulis profile/templates/profile-template.md bagian 1 dan
 # dibaca skrip (`project` ditulis template tetapi tidak dibaca satu skrip pun).
@@ -394,7 +396,7 @@ def task_base_commit(root: Path, taskdir: Path) -> Tuple[str, str]:
 
 
 def approval_verdict(root: Path, doc: Path, kind: str) -> Tuple[bool, str]:
-    """`status: APPROVED` BRD/PRD sah hanya bila materai approve `analyst` utuh (11 H17, 24 K8).
+    """`status: APPROVED` PRD sah hanya bila materai approve `analyst` utuh (11 H17, 24 K8).
 
     `doc_seal.py approve` satu-satunya jalur tulis `APPROVED`: ia menulis `approved_seal` = sidik isi
     yang disetujui user (`analyst/references/chain-rules.md` bagian 4 butir 5). APPROVED tulisan tangan
@@ -560,7 +562,11 @@ def parse_enum(value: Optional[str], allowed: Sequence[str], label: str) -> Tupl
 
 
 def parse_chain(value: Optional[str]) -> Tuple[Optional[str], str]:
-    return parse_enum(value, VALID_CHAINS, "chain")
+    """Chain enum; nilai lama `LEGACY_CHAINS` dilipat ke penggantinya supaya taskdir lama tetap terbaca."""
+    chain, err = parse_enum(value, VALID_CHAINS + tuple(LEGACY_CHAINS), "chain")
+    if err:
+        return None, f"chain '{(value or '').strip()}' tidak sah (wajib {' | '.join(VALID_CHAINS)})"
+    return LEGACY_CHAINS.get(chain, chain), ""
 
 
 def declared_chain(taskdir: Optional[Path]) -> Tuple[Optional[str], str]:

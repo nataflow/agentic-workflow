@@ -15,12 +15,12 @@ Konteks tugas:
 - Taskdir: `{taskdir}`
 - Target: `{taskdir}/PRD.md`
 - Chain: `{chain}` — dokumen hulu di luar chain ini memang tidak ada dan ketiadaannya sah
-- BRD acuan: `{taskdir}/BRD.md` (baca jika tersedia)
+- Sumber tersepakati: frontmatter `ticket_source:` `{taskdir}/TASK.md` — kartu tiket dan, bila ada di ticketdir yang sama, `CONTRACT.md` (baca bila terisi; fokus #8)
 - TASK acuan: `{taskdir}/TASK.md` (baca jika tersedia)
 - Ronde: `{ronde}` dari maks 2
 - Previous report: `{previous_report}` (baca jika ronde > 1)
 
-Ronde > 1 — `{previous_report}` adalah daftar temuan yang wajib dipastikan tertutup, **bukan** batas lingkup pemeriksaan. Baca ulang `{taskdir}/PRD.md` dari disk (isinya sudah berubah sejak ronde lalu), lalu jalankan kembali **seluruh** butir `## Fokus Pemeriksaan` atas versi baru itu. Kalimat yang lahir dari perbaikan belum pernah dinilai siapa pun: baris tabel `Error` baru bisa belum bertagih AC, entri `BR-DISANGGAH:` baru bisa melampaui plafon tiga entri `## Open questions`, pendarat `## Task breakdown` baru bisa membocorkan path `src/` atau menyentuh `## Out of scope`, dan AC yang dihapus bisa membolongi penyandingan `EC-{n}`/`SC-{n}`. Temuan baru atas butir yang ronde sebelumnya loloskan adalah `Issues Found` yang sah — yang berubah dokumennya, bukan penilaiannya.
+Ronde > 1 — `{previous_report}` adalah daftar temuan yang wajib dipastikan tertutup, **bukan** batas lingkup pemeriksaan. Baca ulang `{taskdir}/PRD.md` dari disk (isinya sudah berubah sejak ronde lalu), lalu jalankan kembali **seluruh** butir `## Fokus Pemeriksaan` atas versi baru itu. Kalimat yang lahir dari perbaikan belum pernah dinilai siapa pun: baris tabel `Error` baru bisa belum bertagih AC, entri `## Open questions` baru bisa melampaui plafon tiga entri, baris kontrak yang diperbaiki bisa bergeser dari sumber tersepakatinya, pendarat `## Task breakdown` baru bisa membocorkan path `src/` atau menyentuh `## Out of scope`, dan AC yang dihapus bisa membolongi penyandingan `SC-{n}`/`TAC-{n}`. Temuan baru atas butir yang ronde sebelumnya loloskan adalah `Issues Found` yang sah — yang berubah dokumennya, bukan penilaiannya.
 ```
 
 ### Slot Hidrasi

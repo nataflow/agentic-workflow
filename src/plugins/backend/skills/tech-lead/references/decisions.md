@@ -10,11 +10,11 @@ Fakta baru yang memperluas cakupan kerja ditangani di dua tingkat berbeda, dan g
 
 ```
 [ chain: BRIEF ]     ──► Endpoint / DTO / status baru      ──► analyst menaikkan chain ke PRD_BRIEF
-[ chain: PRD_BRIEF ] ──► Aturan bisnis belum disepakati    ──► analyst menaikkan chain ke BRD_PRD_BRIEF
+[ chain: apa pun ]   ──► Aturan bisnis belum disepakati    ──► analyst berhenti BUTUH_TIKET_ANALYST → analyst:intake
 [ EXEC_BRIEF ]       ──► Implementor menemukan isu BREAKING ──► Kembalikan ke gerbang (tech-lead)
 ```
 
-- **Eskalasi chain (milik `backend:analyst`)**: Kedua transisi teratas dijalankan di dalam fase planning tanpa keluar ke gerbang — pemicu, tabel transisi, dan prosedur penulisan ulang `TASK.md`-nya ada di `analyst/references/chain-rules.md` bagian 3. Gerbang tidak menetapkan chain, tidak menaikkannya, dan tidak mengamandemen `risk:` karenanya.
+- **Eskalasi chain (milik `backend:analyst`)**: Transisi teratas dijalankan di dalam fase planning tanpa keluar ke gerbang; baris kedua bukan transisi — tidak ada hop untuk aturan bisnis, rantai berhenti dan gerbang mengarahkan user ke tiket (`gate-lifecycle.md` bagian 6 butir 3) — pemicu, tabel transisi, dan prosedur penulisan ulang `TASK.md`-nya ada di `analyst/references/chain-rules.md` bagian 3. Gerbang tidak menetapkan chain, tidak menaikkannya, dan tidak mengamandemen `risk:` karenanya.
 - **Eskalasi lintas fase (milik gerbang)**: Isu `BREAKING` yang ditemukan `architect` atau `code-implementor` saat brief dieksekusi kembali ke gerbang sebagai permintaan kerja baru pada taskdir yang sama, diklasifikasi ulang lewat Keputusan 2, lalu dirutekan ke lane `PLANNING`.
 
 ______________________________________________________________________
@@ -36,7 +36,7 @@ Protokol klarifikasi interaktif untuk mencegah salah rute dan salah asumsi kontr
 ### Empat Larangan Keras Pertanyaan:
 
 1. Menanyakan fakta yang sudah dapat dibuktikan dari membaca kode di Fase 1.
-2. Menanyakan izin klise untuk melanjutkan ("Boleh saya mulai?"). Approval hanya ada di BRD dan PRD.
+2. Menanyakan izin klise untuk melanjutkan ("Boleh saya mulai?"). Approval hanya ada di PRD.
 3. Menanyakan hal yang jawabannya tidak mengubah rute atau kontrak (preferensi formatting/gaya).
 4. Melakukan pertanyaan lanjutan berkali-kali (Fase 2 berjalan tepat satu kali di gerbang).
 
@@ -82,14 +82,13 @@ backenddev/
   docs/
     2608201430-order-split/       satu pekerjaan satu direktori
       TASK.md                     task — akar rantai, memuat ledger ## Chain
-      BRD.md                      business-analysis — maksimum satu
       PRD.md                      system-analysis   — maksimum satu
       brief-01-entity.md          plan
       brief-02-endpoint.md
       REVIEW.md                   code-reviewer, sekali sesudah rantai selesai
     2608211015-stock-lock-bugfix/
       TASK.md                     chain: BRIEF
-      brief-01-lock.md            direktori tanpa BRD/PRD — bentuk sah chain BRIEF
+      brief-01-lock.md            direktori tanpa PRD — bentuk sah chain BRIEF
   issues/
     2026-08-20-001-issues.md      datar, tidak ikut per pekerjaan
     README.md                     indeks audit repo
@@ -155,7 +154,7 @@ Pilih satu dari tujuh jalur kanonik berdasar fakta kode terverifikasi:
 |---|---|---|---|
 | **PROFILE** | Profil tidak ada, 1 field/dokumen wajibnya hilang, `index.json` tidak sah, atau profil masih di lokasi lama `.claude/profile/` (MIGRATE) | `profile` | `.claude/profile/backenddev/` |
 | **EXPLORE_FACT** | Pertanyaan faktual letak simbol/alur, tanpa mutasi | Selesai di Fase 1 | Jawaban di chat |
-| **PLANNING** | Permintaan mengubah perilaku sistem dan brief `READY`-nya belum terbit | `analyst` | `TASK.md` → `BRD.md`/`PRD.md` → `brief-<NN>-<unit>.md` |
+| **PLANNING** | Permintaan mengubah perilaku sistem dan brief `READY`-nya belum terbit | `analyst` | `TASK.md` → `PRD.md` → `brief-<NN>-<unit>.md` |
 | **DEFECT_RCA** | Ada error/stacktrace/test merah, penyebab belum terbukti | `debug` | `RCA.md` |
 | **EXEC_BRIEF** | Eksekusi brief `READY` di taskdir eksisting | `architect` | `REVIEW.md` |
 | **AUDIT_SWEEP** | Audit kode terhadap 6 dimensi tanpa brief | `audit` | `backenddev/issues/<file>.md` — tanpa taskdir, di `base_branch` |
@@ -163,7 +162,7 @@ Pilih satu dari tujuh jalur kanonik berdasar fakta kode terverifikasi:
 
 **Presedensi Lane**: Pilih prioritas menurun jika lebih dari satu kondisi masuk terpenuhi: `PROFILE` → `EXEC_BRIEF` → `AUDIT_SWEEP` → `DEFECT_RCA` → `PLANNING` → `API_DOCS` → `EXPLORE_FACT`. Sebutkan lane yang dikalahkan beserta alasannya di slot `Justifikasi Rute`.
 
-Lane `PLANNING` menampung seluruh kerja perancangan tanpa memilah artefaknya di sini: panjang rantai (`TASK` saja, plus `PRD`, atau plus `BRD`) adalah keputusan `backend:analyst` di Fase 1-nya, diturunkan dari `risk` Keputusan 2 dan kepastian kontrak yang terbukti di bukti Fase 1 gerbang. Dilarang menetapkan chain di gerbang atau memanggil `business-analysis`, `system-analysis`, `task`, maupun `plan` secara langsung pada lane ini. Gerbang memanggil `task` sendiri hanya pada lane `DEFECT_RCA` dan backfill `EXEC_BRIEF` (`SKILL.md` Fase 3 butir 1).
+Lane `PLANNING` menampung seluruh kerja perancangan tanpa memilah artefaknya di sini: panjang rantai (`TASK` saja, atau plus `PRD`) adalah keputusan `backend:analyst` di Fase 1-nya, diturunkan dari `risk` Keputusan 2 dan kepastian kontrak yang terbukti di bukti Fase 1 gerbang. Dilarang menetapkan chain di gerbang atau memanggil `system-analysis`, `task`, maupun `plan` secara langsung pada lane ini. Gerbang memanggil `task` sendiri hanya pada lane `DEFECT_RCA` dan backfill `EXEC_BRIEF` (`SKILL.md` Fase 3 butir 1).
 
 Perbaikan temuan terpilih dari `backenddev/issues/` dan `{taskdir}/REVIEW.md` masuk lewat lane ini juga, bukan lewat rute tersendiri: gerbang menyerahkan temuannya sebagai `request` beserta `evidence`, dan `finding_source` menandai berkas asalnya.
 
@@ -183,4 +182,4 @@ Klasifikasikan permintaan yang mengubah kode (lane `PROFILE` dan `EXPLORE_FACT` 
 2. **`strict_mode`**: Naikkan klasifikasi dasar 1 tingkat (`MINOR`→`MAJOR`, `MAJOR`→`BREAKING`, `BREAKING` tetap) jika bernilai `true`, jalankan rute Keputusan 1 dengan level hasilnya, dan laporkan kenaikan secara eksplisit.
 3. **Batas Wewenang**: Serahkan `risk` hasil klasifikasi ini ke `backend:analyst` sebagai parameter. Panjang rantai perancangan dan eskalasi dinamisnya (DTO atau kolom DB baru yang muncul di tengah pengerjaan) adalah wewenang `analyst`; gerbang tidak memutuskannya dan tidak mengamandemen `TASK.md` karenanya.
 4. **Satu rute langsung ke `plan`**: `plan` dipanggil gerbang hanya pada satu jalur di luar lane `PLANNING` — `RCA.md` bervonis `ROOT_CAUSE_CONFIRMED` dari `debug`. Slot `First Action` blok Output `SKILL.md` **wajib menyebut `entry_mode: RCA` eksplisit**; parameter itu tidak punya nilai bawaan dan tidak pernah disimpulkan `plan` dari artefak yang ada di taskdir, sehingga gerbang yang lupa menyebutnya membuat `plan` berhenti di check 3 prasyaratnya. Taskdir wajib sudah berakar `TASK.md` sebelum `plan` berangkat, dan jalur ini memakainya sejak provisioning `DEFECT_RCA`. `First Action` juga menyebut `risk` (Keputusan 2) dan `file_scope` (slot `File Scope`) eksplisit; tanpa keduanya `plan` berhenti di check 8 prasyaratnya. Pemicu eskalasi yang ditemukan `plan` di jalur ini pulang ke gerbang, bukan ke `analyst` (`gate-lifecycle.md` bagian 6 butir 3).
-5. **Temuan bukan rute langsung**: temuan terpilih dari `backenddev/issues/` maupun `{taskdir}/REVIEW.md` dirutekan ke lane `PLANNING`, dan panjang rantainya diputuskan `backend:analyst` dari dua sumbu — bukan ditetapkan gerbang. Temuan yang menyentuh kontrak API, transisi status, aturan validasi, atau permission menerbitkan `PRD.md` lewat sumbu kontrak (`analyst/references/chain-rules.md` bagian 1.2 butir 1 dan 2; `risk: BREAKING` menuntutnya tanpa syarat lain), dan temuan yang membuka aturan bisnis belum disepakati menambah `BRD.md` lewat sumbu bisnis. Gerbang meneruskan `risk` hasil Keputusan 2 ini apa adanya dan berhenti di situ.
+5. **Temuan bukan rute langsung**: temuan terpilih dari `backenddev/issues/` maupun `{taskdir}/REVIEW.md` dirutekan ke lane `PLANNING`, dan panjang rantainya diputuskan `backend:analyst` dari dua sumbu — bukan ditetapkan gerbang. Temuan yang menyentuh kontrak API, transisi status, aturan validasi, atau permission menerbitkan `PRD.md` lewat sumbu kontrak (`analyst/references/chain-rules.md` bagian 1.2 butir 1 dan 2; `risk: BREAKING` menuntutnya tanpa syarat lain), dan temuan yang membuka aturan bisnis belum disepakati menghentikan rantai lewat sumbu bisnis (`BUTUH_TIKET_ANALYST`, bagian 1.1). Gerbang meneruskan `risk` hasil Keputusan 2 ini apa adanya dan berhenti di situ.

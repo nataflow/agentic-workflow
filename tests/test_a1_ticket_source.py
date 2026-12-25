@@ -329,7 +329,7 @@ def test_tanpa_ticket_source_tidak_menagih_tac(ready, td, tmpl, run, cid):
 
 @pytest.mark.parametrize("skill", [
     BE_SKILLS / "tech-lead/SKILL.md", BE_SKILLS / "analyst/SKILL.md", BE_SKILLS / "task/SKILL.md",
-    BE_SKILLS / "business-analysis/SKILL.md", FE_SKILLS / "lead/SKILL.md", FE_SKILLS / "task/SKILL.md",
+    BE_SKILLS / "system-analysis/SKILL.md", FE_SKILLS / "lead/SKILL.md", FE_SKILLS / "task/SKILL.md",
 ], ids=lambda p: f"{p.parts[-4]}:{p.parts[-2]}")
 def test_parameter_ticket_source_dideklarasikan(skill):
     params = skill.read_text(encoding="utf-8").split("## Parameter", 1)[1].split("\n## ", 1)[0]

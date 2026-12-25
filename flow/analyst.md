@@ -552,11 +552,11 @@ frontmatter dan tanpa `## Catatan Asli`; judulnya `<H1> — <tanggal rapat>`, di
   dipikul minimal satu `SC-{n}` di `TASK.md` engineer, atau dicatat beralasan di `## Out of Scope`.
   Validator `TASK.md` kedua plugin menagihnya.
 - **Kesepakatan aturan**: aktor, kondisi, dan `TBR-{n}` di tiket dihitung sudah disetujui. `backend:analyst`
-  tidak menjadwalkan BRD hanya karena fakta itu. Bila BRD tetap terbit, `business-analysis` menyerap
-  `TBR-{n}` tanpa menanyakannya ulang (`— Asal: TBR-{m}`).
+  tidak punya BRD lagi (backend 0.31.0): aturan bisnis yang belum disepakati dan tidak tertulis di tiket
+  menghentikan rantainya (`BUTUH_TIKET_ANALYST`) dan kembali ke `analyst:intake` sebagai perubahan tiket.
 - **Tiket `TECH`**: diserahkan hanya ke gerbang repo tempat tiket tinggal, karena bukti `path:baris`-nya relatif
   ke root repo itu dan `ticket_source` hanya membaca tiket di repo engineer sendiri. `D-{n}`/`C-{n}` dirujuk
-  `TD-{n}`/`TC-{n}` dan dihitung disepakati; tidak ada BRD; bukti `path:baris` adalah titik awal yang dibuktikan
+  `TD-{n}`/`TC-{n}` dan dihitung disepakati; bukti `path:baris` adalah titik awal yang dibuktikan
   ulang gerbang. Segel dan skrip penerima sama dengan tiket lain (`tests/test_17_tech_handoff.py`). `category`
   ikut sidik `approved_hash` (hanya bila tertulis), tetapi tidak ikut segel serah-terima.
 - **Cermin nataflow (opsional)**: bukan serah terima. Task nataflow mencerminkan kartu tiket `READY` (judul,

@@ -19,7 +19,6 @@ KUOTA = [
     BE_SKILLS / "tech-lead/references/explore-fact.md",
     BE_SKILLS / "tech-lead/references/gate-scope.md",
     BE_SKILLS / "discuss/SKILL.md",
-    BE_SKILLS / "business-analysis/SKILL.md",
     BE_SKILLS / "plan/references/slicing-and-scan.md",
     BE_SKILLS / "system-analysis/references/analysis-protocol.md",
     FE_SKILLS / "lead/SKILL.md",
@@ -29,7 +28,7 @@ KUOTA = [
     FE_SKILLS / "ux-design/SKILL.md",
 ]
 AGENTS = [PLUGINS / "backend/agents" / f"{n}.md" for n in
-          ("brd-reviewer", "brief-reviewer", "code-explorer", "code-implementor", "code-reviewer", "prd-reviewer")]
+          ("brief-reviewer", "code-explorer", "code-implementor", "code-reviewer", "prd-reviewer")]
 AGENTS += sorted((PLUGINS / "frontend/agents").glob("*.md"))
 
 

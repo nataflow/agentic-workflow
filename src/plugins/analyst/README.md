@@ -281,15 +281,16 @@ Tiket `READY` diserahkan lewat parameter `ticket_source` = path `<ticketdir>/TIC
 - **Yang dibaca**: kartu saja (H1 sampai akhir `## Lampiran`); catatan elisitasi hanya jejak, bukan sumber
   kriteria.
 - **Namespace**: kartu tetap menulis `AC-{n}`/`BR-{n}`. Di hilir keduanya dirujuk `TAC-{n}`/`TBR-{n}` agar
-  tidak bertabrakan dengan `AC-{n}` PRD/CONTRACT dan `BR-{n}` BRD.
+  tidak bertabrakan dengan `AC-{n}` PRD/CONTRACT.
 - **Keterlacakan**: tiap `TAC-{n}` dipikul minimal satu `SC-{n}` di `TASK.md` engineer, atau tercatat di
   `## Out of Scope` beralasan (mis. porsi frontend). Validator `TASK.md` kedua plugin menagihnya.
-- **Tiket `TECH`**: `D-{n}`/`C-{n}` dirujuk `TD-{n}`/`TC-{n}` dan dihitung disepakati; BRD tidak dijadwalkan;
+- **Tiket `TECH`**: `D-{n}`/`C-{n}` dirujuk `TD-{n}`/`TC-{n}` dan dihitung disepakati;
   bukti `path:baris` kartu adalah titik awal yang dibuktikan ulang gerbang engineer. Hanya gerbang repo tempat
   tiket tinggal yang menerimanya.
 - **Kesepakatan aturan**: aktor, kondisi, dan `TBR-{n}` yang tertulis di tiket dihitung sudah disetujui.
-  `backend:analyst` tidak menjadwalkan BRD hanya karena fakta itu; bila BRD tetap terbit karena fakta di
-  luar tiket, `business-analysis` menyerap `TBR-{n}` tanpa menanyakannya ulang (`— Asal: TBR-{m}`).
+  Backend tidak lagi punya BRD (backend 0.31.0): aturan bisnis yang belum disepakati dan tidak tertulis di
+  tiket menghentikan rantai `backend:analyst` (`BUTUH_TIKET_ANALYST`) dan kembali ke `analyst:intake` sebagai
+  perubahan tiket ini, bukan dirumuskan engineer.
 
 `ticket_seal` dan `ticket_seal_norm` (beserta `norm_md`) di `_common/analyst_lib.py` disalin ke
 `_common/precondition_lib.py` backend dan frontend (`tests/test_a1_ticket_source.py` menagih ketiganya memberi segel
@@ -353,7 +354,7 @@ sinkron tidak meng-commit tiketnya (lihat Git), sehingga task inilah satu-satuny
 | Menulis tiket dari permintaan pengguna/stakeholder | `analyst` |
 | Merapikan catatan kasar rapat menjadi notulen | `analyst` (`notulen`) |
 | Mengunci perubahan struktur dari lead engineer sebelum dikerjakan | `analyst` (tipe `TECH`) |
-| Kontrak teknis, BRD/PRD berjangkar kode, brief implementasi | `backend` |
+| Kontrak teknis, PRD berjangkar kode, brief implementasi | `backend` |
 | Alur layar, bentuk layar, kontrak layer frontend | `frontend` |
 | Perubahan kecil–menengah dengan satu berkas rencana (`plan/<task>.md`), tanpa taskdir | `quickdev` |
 | Refaktor kecil, stacktrace dari developer, pertanyaan letak kode | gerbang engineer, bukan `analyst` |

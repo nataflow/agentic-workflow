@@ -6,11 +6,11 @@ user-invocable: false
 
 ## THE IRON LAW
 
-- Tulis `TASK.md` sebelum satu pun skill hilir berangkat — BRD, PRD, dan brief adalah turunannya.
+- Tulis `TASK.md` sebelum satu pun skill hilir berangkat — PRD dan brief adalah turunannya.
 - Akarkan `## Description` pada minimal satu `file:line` dari `evidence`, bukan pada parafrase `request`.
 - Sebut alat ukur pada tiap success criteria — diff, test, atau artefak bernama — dan buang butir tanpa alat ukur.
 - Berhenti begitu tiap permukaan yang diminta punya satu butir pemikul; butir yang menambah permukaan baru dihapus.
-- Dilarang menyentuh `src/`, menulis BRD/PRD/brief, atau mengubah `TASK.md` yang sudah ada.
+- Dilarang menyentuh `src/`, menulis PRD/brief, atau mengubah `TASK.md` yang sudah ada.
 - Kunci akar lewat `doc_seal.py root` (`base_commit`) sebelum mengembalikan kendali ke gerbang; `TASK.md` tidak di-commit — dokumen taskdir diabaikan git dan dicerminkan ke nataflow.
 
 ## Precondition [REQUIRED]
@@ -22,11 +22,11 @@ user-invocable: false
 
 - `taskdir` — string — `[REQUIRED]` — path taskdir gerbang; wajib cocok pola `backenddev/docs/<YYMMDDhhmm>-<slug>/`.
 - `lane` — enum — `[REQUIRED]` — lane terminal rantai; satu dari 4 lane tabel Fase 3 (`PRD_CONVERSION` | `DIRECT_BRIEF` | `DEFECT_RCA` | `EXEC_BRIEF`). Tidak ada lane hop antara: kriteria akar mengukur hasil akhir rantai, bukan keberadaan dokumen antara. Perbaikan temuan tidak punya lane sendiri — akarnya berdiri di salah satu dari dua lane planning seperti permintaan kerja lain, dan `finding_source` yang menandai asal-usulnya.
-- `chain` — enum — `[OPTIONAL]` — `BRD_PRD_BRIEF` | `PRD_BRIEF` | `BRIEF` dari `backend:analyst`; penentu isi ledger `## Chain`. Kosong pada lane non-planning (`DEFECT_RCA`, `EXEC_BRIEF`) — seksi `## Chain` tidak ditulis.
+- `chain` — enum — `[OPTIONAL]` — `PRD_BRIEF` | `BRIEF` dari `backend:analyst`; penentu isi ledger `## Chain`. Kosong pada lane non-planning (`DEFECT_RCA`, `EXEC_BRIEF`) — seksi `## Chain` tidak ditulis.
 - `risk` — enum — `[REQUIRED]` — `BREAKING` | `MAJOR` | `MINOR` | `-`; nilai `-` hanya untuk lane non-mutasi kode.
 - `request` — string — `[REQUIRED]` — permintaan user sebagai bahan mentah; dilarang disalin utuh ke `## Description`.
 - `evidence` — list — `[REQUIRED]` — minimal satu `file:line` hasil eksplorasi gerbang; daftar kosong menghentikan skill.
-- `clarification` — list — default `[]` — pasangan tanya-jawab gerbang; sumber utama `## Out of Scope`.
+- `clarification` — list — default `[]` — pasangan tanya-jawab gerbang; sumber utama `## Out of Scope`. Entri berlabel `Keputusan user:` adalah aturan bisnis yang ditetapkan user di satu kali tanya `backend:analyst` Fase 1 (48 D2) dan wajib mendarat di `## Description` (Fase 2 butir 6).
 - `finding_source` — string — default `""` — path berkas temuan asal (`backenddev/issues/<file>.md` atau `{taskdir}/REVIEW.md`) saat akar berangkat dari temuan terpilih; menyalakan Fase 3 butir 6. Kosong pada permintaan kerja biasa; dilarang disimpulkan dari isi `request`.
 - `ticket_source` — string — default `""` — path `TICKET.md` `READY` analyst saat akar berangkat dari tiket (`tech-lead/references/gate-scope.md` bagian 4 B-2); menyalakan Fase 3 butir 7. Dilarang disimpulkan dari isi `request`.
 
@@ -47,7 +47,8 @@ Rumuskan 2–4 kalimat keputusan teknis definitif:
 2. Sertakan kondisi kode saat ini dengan minimal satu `file:line` valid dari `evidence`.
 3. Tulis hanya keputusan target saat ini; dilarang riwayat atau kronologi komparatif ("kemarin X sekarang Y").
 4. Tolak rumusan yang memparafrase `request`; tulis ulang dari fakta kode terverifikasi.
-5. Batasi pada tingkat masalah teknis — aktor, business rule, skema DTO, endpoint, dan diagram state milik `BRD.md` dan `PRD.md`.
+5. Batasi pada tingkat masalah teknis — skema DTO, endpoint, dan diagram state milik `PRD.md`; aktor dan aturan bisnis disepakati di tiket, bukan dirumuskan di sini.
+6. Tiap entri `clarification` berlabel `Keputusan user:` ditulis apa adanya sebagai satu butir `- Keputusan user: <aturan>` di akhir `## Description`, di luar hitungan 2–4 kalimat. Butir itu bukti kesepakatan yang dibaca sumbu bisnis rantai ini dan rantai berikutnya (`analyst/references/chain-rules.md` bagian 1.1 butir 1). Dilarang merumuskan ulang, menggabungkan, atau menambah aturan yang tidak dijawab user.
 
 ### Fase 3 — Derivasi Success Criteria per Lane
 
@@ -55,7 +56,7 @@ Susun 1–7 butir berformat `- [ ] **SC-{n}**: <hasil terukur> — verifikasi: <
 
 | Lane | Sumber kriteria | Alat ukur yang sah |
 |---|---|---|
-| `PRD_CONVERSION` | Perubahan perilaku sistem yang diminta user, satu butir per permukaan yang terbukti di `evidence` | Test bernama pemikul permukaan itu hijau (mis. `TestCancelPaidOrder`), atau diff berkas permukaannya — sebut permukaannya (endpoint, transisi, atau aturan bernama) di butir SC-nya. Dilarang menyebut `AC-{n}`, `PRD.md`, atau `BRD.md`: keterlacakan SC→AC ditagih kolom `Akar` PRD (predikat G2 `analyst`), bukan di sini |
+| `PRD_CONVERSION` | Perubahan perilaku sistem yang diminta user, satu butir per permukaan yang terbukti di `evidence` | Test bernama pemikul permukaan itu hijau (mis. `TestCancelPaidOrder`), atau diff berkas permukaannya — sebut permukaannya (endpoint, transisi, atau aturan bernama) di butir SC-nya. Dilarang menyebut `AC-{n}` atau `PRD.md`: keterlacakan SC→AC ditagih kolom `Akar` PRD (predikat G2 `analyst`), bukan di sini |
 | `DIRECT_BRIEF` | Perilaku pada `evidence` terkoreksi | Diff berkas target plus test regresi hijau |
 | `DEFECT_RCA` | Gejala terobservasi tervalidasi hilang | `RCA.md` `ROOT_CAUSE_CONFIRMED` plus reproduksi gagal |
 | `EXEC_BRIEF` | Gabungan Acceptance Criteria brief `READY` | Gerbang verifikasi penutup hijau plus `REVIEW.md` |
@@ -84,7 +85,7 @@ Tulis minimal satu butir berformat `- <yang tidak dikerjakan> — <alasan>` dari
 
 ## Guardrails
 
-- **AKAR, BUKAN ANALISIS**: dilarang menulis aktor, business rule, kontrak API, skema DTO, atau pemecahan unit kerja. Batas mekanisnya — begitu dokumen butuh sub-heading di luar empat yang ditetapkan (tabel `## Counters` penutup milik `analyst/scripts/chain_counters.py` bukan isi dokumen), isinya milik `business-analysis`, `system-analysis`, atau `plan`.
+- **AKAR, BUKAN ANALISIS**: dilarang menulis aktor, business rule, kontrak API, skema DTO, atau pemecahan unit kerja. Batas mekanisnya — begitu dokumen butuh sub-heading di luar empat yang ditetapkan (tabel `## Counters` penutup milik `analyst/scripts/chain_counters.py` bukan isi dokumen), isinya milik `system-analysis` atau `plan`.
 - **TASK.md EKSISTING TAK TERSENTUH**: amandemen `## Success Criteria`/`## Out of Scope`, pembaruan `risk` saat eskalasi dinamis, dan backfill taskdir lama adalah wewenang gerbang; skill ini hanya menulis berkas yang belum ada. Permintaan amandemen dari skill hop tidak pernah sampai ke gerbang langsung — ia mengalir lewat kanal `backend:analyst` Fase 4a supaya keputusan lingkupnya diputuskan user satu kali (`analyst/references/chain-rules.md` bagian 5). Pencentangan ledger `## Chain` dan penulisan ulangnya saat eskalasi chain adalah wewenang `backend:analyst`, bukan skill ini.
 - **NOL SENTUHAN KODE**: dilarang membaca-tulis di bawah `source_root`, menjalankan build atau test, dan membuat berkas di luar `{taskdir}/TASK.md`.
 - **GIT TERBATAS**: dilarang `git push`, `git merge`, `git rebase`, `gh pr create`, staging wildcard (`git add .` atau `git add -A`), dan `git add -f` atas `backenddev/docs/`.

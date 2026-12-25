@@ -32,7 +32,7 @@ Seluruh check bagian 4 lulus lebih dulu; dispatch dilarang berangkat sebelum tit
 
 ## 6. Protokol Penguncian Batch (Fase 5)
 
-Brief lahir `status: READY` tanpa gerbang approval, berbeda dari `BRD.md` dan `PRD.md`. Penguncian batchnya karena itu dieksekusi `plan` sendiri tepat sesudah self-review kolektif lolos, bukan ditunda ke `tech-lead`. Urutan wajib dan tidak boleh dibalik:
+Brief lahir `status: READY` tanpa gerbang approval, berbeda dari `PRD.md`. Penguncian batchnya karena itu dieksekusi `plan` sendiri tepat sesudah self-review kolektif lolos, bukan ditunda ke `tech-lead`. Urutan wajib dan tidak boleh dibalik:
 
 ```
 matriks alokasi terkunci → brief pertama lolos gerbang per-brief Fase 3

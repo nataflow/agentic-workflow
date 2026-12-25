@@ -1,7 +1,7 @@
-"""Prasyarat `system-analysis`: status BRD dari frontmatter (L5.1), taskdir kanonik (L5.2), chain (L5.4)."""
+"""Prasyarat `system-analysis`: chain ber-PRD (L5.4, 48 D1/D9), taskdir kanonik (L5.2)."""
 import pytest
 
-from conftest import be_checks, be_profile, be_sealed, commit, write_files
+from conftest import be_checks, be_profile, commit, write_files
 
 TD = "backenddev/docs/2601011200-refund"
 SA = "system-analysis/scripts/check_preconditions.py"
@@ -9,7 +9,7 @@ SA = "system-analysis/scripts/check_preconditions.py"
 
 @pytest.fixture
 def repo(make_repo):
-    root = make_repo({f"{TD}/TASK.md": "---\nchain: BRD_PRD_BRIEF\n---\n# T\n", "src/a.go": "package a\n"})
+    root = make_repo({f"{TD}/TASK.md": "---\nchain: PRD_BRIEF\n---\n# T\n", "src/a.go": "package a\n"})
     be_profile(root, "go")
     commit(root, "init")
     return root
@@ -19,39 +19,34 @@ def sa(repo, td=TD, *extra):
     return be_checks(repo, SA, "--root", str(repo), "--taskdir", td, "--risk-level", "MAJOR", *extra)
 
 
-def brd(repo, text):
-    write_files(repo, {f"{TD}/BRD.md": text})
+def test_chain_prd_brief_lolos(repo):
+    c = sa(repo)[1]
+    assert c["status"] == "PASS" and "PRD_BRIEF" in c["summary"]
 
 
-def test_brd_approved_dengan_kalimat_status_draft_di_body(repo):
-    brd(repo, be_sealed("---\ntitle: Refund\nrequester: ops\nstatus: APPROVED\n---\n# BRD\n\n## Business rules\n"
-                        "- **BR-1**: Order dengan status: DRAFT ditolak.\n"))      # 11 H17: APPROVED terikat materai
+@pytest.mark.parametrize("brd", [
+    "---\ntitle: Refund\nrequester: ops\nstatus: DRAFT\n---\n# BRD\n",
+    "---\ntitle: Refund\nrequester: ops\nstatus: APPROVED\n---\n# BRD\n",      # APPROVED tanpa materai
+    "bukan frontmatter sama sekali\n",
+])
+def test_brd_lama_di_disk_tidak_dinilai(repo, brd):
+    """48 D9: `BRD.md` peninggalan taskdir lama tidak menahan hop PRD, apa pun isinya."""
+    write_files(repo, {f"{TD}/BRD.md": brd})
     assert sa(repo)[1]["status"] == "PASS"
 
 
-def test_brd_review_dengan_kalimat_refund_status_approved(repo):
-    brd(repo, "---\ntitle: Refund\nrequester: ops\nstatus: REVIEW\n---\n# BRD\n\n## Business rules\n"
-              "- **BR-1**: Refund status: APPROVED hanya oleh supervisor.\n")
-    c = sa(repo)[1]
-    assert c["status"] == "FAIL" and "REVIEW" in c["summary"]
-
-
-def test_brd_tanpa_status_frontmatter(repo):
-    brd(repo, "---\ntitle: Refund\nrequester: ops\n---\n# BRD\n\nRefund status: APPROVED\n")
-    c = sa(repo)[1]
-    assert c["status"] == "FAIL" and "tanpa kunci `status`" in c["summary"]
-
-
-def test_brd_bom_crlf_approved(repo):
-    (repo / TD / "BRD.md").write_bytes(be_sealed(
-        "\ufeff---\r\ntitle: R\r\nrequester: ops\r\nstatus: APPROVED\r\n---\r\n# BRD\r\n").encode("utf-8"))
+def test_chain_lama_dibaca_prd_brief(repo):
+    """48 D9: `chain: BRD_PRD_BRIEF` (akar maupun parameter) dibaca sebagai `PRD_BRIEF`."""
+    write_files(repo, {f"{TD}/TASK.md": "---\nchain: BRD_PRD_BRIEF\n---\n# T\n"})
     assert sa(repo)[1]["status"] == "PASS"
+    assert sa(repo, TD, "--chain", "PRD_BRIEF")[1]["status"] == "PASS"
+    assert sa(repo, TD, "--chain", "BRD_PRD_BRIEF")[1]["status"] == "PASS"
 
 
-def test_brd_draft_tetap_ditolak(repo):
-    brd(repo, "---\nstatus: DRAFT\n---\n# BRD\n")
+def test_chain_brief_bukan_chain_ber_prd(repo):
+    write_files(repo, {f"{TD}/TASK.md": "---\nchain: BRIEF\n---\n# T\n"})
     c = sa(repo)[1]
-    assert c["status"] == "FAIL" and "DRAFT" in c["summary"]
+    assert c["status"] == "FAIL" and "bukan chain ber-PRD" in c["summary"]
 
 
 @pytest.mark.parametrize("td", ["src", ".", "backenddev/docs/2601011200-belum-ada"])

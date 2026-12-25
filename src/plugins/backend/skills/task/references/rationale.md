@@ -4,4 +4,4 @@ Alasan di balik aturan `SKILL.md` yang ditandai `> Rasional: … R<n>`. Dibaca h
 
 ## R1 — Fase 3 butir 2 — sumber kriteria tidak pernah dokumen yang belum terbit
 
-Mengapa: pada lane `PRD_CONVERSION`, `BRD.md` dan `PRD.md` belum ada saat skill ini berjalan — keduanya hop hilir dari akar ini. Butir yang mengukur keberadaan dokumen adalah tautologi, dan seluruh keterlacakan hilir (`Akar` PRD, `Fulfills:` brief) kehilangan isinya di atasnya.
+Mengapa: pada lane `PRD_CONVERSION`, `PRD.md` belum ada saat skill ini berjalan — ia hop hilir dari akar ini. Butir yang mengukur keberadaan dokumen adalah tautologi, dan seluruh keterlacakan hilir (`Akar` PRD, `Fulfills:` brief) kehilangan isinya di atasnya.

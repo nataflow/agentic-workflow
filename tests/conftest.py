@@ -182,7 +182,7 @@ _BE_PL = []
 
 
 def be_sealed(text: str) -> str:
-    """BRD/PRD `APPROVED` bermaterai utuh seperti tulisan `doc_seal.py approve` (Langkah 24)."""
+    """PRD `APPROVED` bermaterai utuh seperti tulisan `doc_seal.py approve` (Langkah 24)."""
     if not _BE_PL:
         _BE_PL.append(load_module(BE_SKILLS / "_common" / "precondition_lib.py", "be_precondition_lib_sealed"))
     nl = "\r\n" if "\r\n" in text else "\n"

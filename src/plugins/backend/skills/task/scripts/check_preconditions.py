@@ -49,7 +49,6 @@ DISALLOWED_LANES = {
 
 # Lane terminal yang sah dipikul tiap chain (analyst/references/chain-rules.md bagian 1.3).
 CHAIN_TERMINAL_LANES = {
-    "BRD_PRD_BRIEF": {"PRD_CONVERSION"},
     "PRD_BRIEF": {"PRD_CONVERSION"},
     "BRIEF": {"DIRECT_BRIEF"},
 }
@@ -114,7 +113,7 @@ class PreconditionChecker:
                     "name": name,
                     "status": "FAIL",
                     "summary": f"Lane planning '{self.lane_arg}' berangkat tanpa parameter chain",
-                    "action": "Sertakan --chain <BRD_PRD_BRIEF | PRD_BRIEF | BRIEF> dari `backend:analyst`.",
+                    "action": "Sertakan --chain <PRD_BRIEF | BRIEF> dari `backend:analyst`.",
                 })
                 return
             self.results.append({
@@ -393,7 +392,7 @@ def main():
     parser.add_argument("--taskdir", type=str, required=False, help="Task directory path")
     parser.add_argument("--lane", type=str, required=False, help="Terminal lane enum")
     parser.add_argument("--chain", type=str, nargs="?", const="", default=None,
-                        help="Chain enum (BRD_PRD_BRIEF | PRD_BRIEF | BRIEF); kosong/tanpa nilai pada lane non-planning")
+                        help="Chain enum (PRD_BRIEF | BRIEF); kosong/tanpa nilai pada lane non-planning")
     parser.add_argument("--ticket-source", type=str, default="", dest="ticket_source",
                         help="path TICKET.md analyst (analyst/tickets/<YYMMDDhhmm>-<slug>/TICKET.md), bila akar dari tiket")
     parser.add_argument("--root", type=str, default=None, help="Root path of target repository")

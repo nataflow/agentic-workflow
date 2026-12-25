@@ -1,4 +1,4 @@
-"""business-analysis, system-analysis, dan plan membaca `chain:` TASK.md yang sama dengan hasil sama (L5.4)."""
+"""system-analysis dan plan membaca `chain:` TASK.md yang sama dengan hasil sama (L5.4)."""
 import json
 
 import pytest
@@ -21,19 +21,18 @@ def payload(repo, script, *args):
     return json.loads(proc.stdout)
 
 
-@pytest.mark.parametrize("raw", ["PRD_BRIEF", "prd_brief", '"PRD_BRIEF"', "PRD_BRIEF  # dari analyst"])
-def test_tiga_skrip_membaca_chain_sama(repo, raw):
+@pytest.mark.parametrize("raw", ["PRD_BRIEF", "prd_brief", '"PRD_BRIEF"', "PRD_BRIEF  # dari analyst",
+                                 "BRD_PRD_BRIEF"])        # chain lama dilipat ke PRD_BRIEF (48 D9)
+def test_dua_skrip_membaca_chain_sama(repo, raw):
     write_files(repo, {f"{TD}/TASK.md": f"---\nstatus: ACTIVE\nchain: {raw}\nrisk: MAJOR\n---\n# T\n"})
-    ba = payload(repo, "business-analysis/scripts/check_preconditions.py")["chain"]
     sa = payload(repo, "system-analysis/scripts/check_preconditions.py", "--risk-level", "MAJOR")["chain"]
     pl = payload(repo, "plan/scripts/check_preconditions.py", "--entry-mode", "PRD")["chain"]
-    assert ba == sa == pl == "PRD_BRIEF"
+    assert sa == pl == "PRD_BRIEF"
 
 
-def test_tanda_hubung_galat_sama_di_tiga_skrip(repo):
+def test_tanda_hubung_galat_sama_di_dua_skrip(repo):
     write_files(repo, {f"{TD}/TASK.md": "---\nstatus: ACTIVE\nchain: PRD-BRIEF\nrisk: MAJOR\n---\n# T\n"})
-    runs = [("business-analysis/scripts/check_preconditions.py", 7, ()),
-            ("system-analysis/scripts/check_preconditions.py", 1, ("--risk-level", "MAJOR")),
+    runs = [("system-analysis/scripts/check_preconditions.py", 1, ("--risk-level", "MAJOR")),
             ("plan/scripts/check_preconditions.py", 8, ("--entry-mode", "PRD", "--file-scope", "src"))]
     for script, cid, args in runs:
         c = {c["id"]: c for c in payload(repo, script, *args)["checks"]}[cid]

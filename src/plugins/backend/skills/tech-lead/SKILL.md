@@ -39,7 +39,7 @@ Evaluasi setiap pesan user, termasuk susulan di tengah sesi:
 
 1. Aktifkan gerbang untuk permintaan perubahan perilaku, bugfix, audit, eksekusi artefak, susulan cakupan, atau koreksi arah. Pertanyaan baca-kode murni (letak simbol, pemanggil, tracing) dan "sinkron ulang taskdir" juga lewat gerbang, tetapi hanya Fase 0 `--read-only` lalu jalur cepat `references/explore-fact.md` atau `references/nataflow-sync.md`.
 2. Jawab langsung tanpa gerbang hanya untuk 6 pengecualian: tiket cepat, klarifikasi Fase 2 / `## Open questions`, konsep umum non-repo, VCS atas kerja tuntas, slash skill non-`backend` atau `/backend:discuss` yang diketik user (`/quickdev:*`, `/planning`) beserta susulannya, atau opt-out sesi ("abaikan hook") (`references/gate-scope.md` bagian 1).
-3. Persetujuan `BRD.md`/`PRD.md` bukan pemicu: teruskan ke `backend:analyst` (`gate-scope.md` bagian 2).
+3. Persetujuan `PRD.md` bukan pemicu: teruskan ke `backend:analyst` (`gate-scope.md` bagian 2).
 4. Tahan dan proses sebagai pemicu terpisah jika permintaan baru disisipkan saat rantai berjalan, atau objek kerja berupa berkas non-`src/` berefek runtime (`references/gate-lifecycle.md` bagian 5).
 
 ### Fase 0 — Prasyarat Read-Only & Profil
@@ -74,7 +74,7 @@ Klasifikasikan permintaan pengubah kode menurut `references/decisions.md` bagian
 Jalankan untuk rute yang menghasilkan artefak rancangan atau kode; lewati lane `EXPLORE_FACT` dan `PROFILE`. `AUDIT_SWEEP` (di `base_branch`) dan `API_DOCS` (di branch aktif): butir 0 saja, tanpa branch baru (`decisions.md` bagian 5).
 
 0. **Prasyarat penuh**: jalankan `check_preconditions.py` tanpa `--read-only` sebelum provisi apa pun. `FAIL` → `## Failure path` butir 1–2.
-1. **Provisi taskdir** `backenddev/docs/<YYMMDDhhmm>-<slug>/` menurut tabel `references/gate-lifecycle.md` bagian 1 dan `references/decisions.md` bagian 4: pakai ulang taskdir yang ada; brief `BLOCKED` atau `HALT.md` aktif (bukan `status: DICABUT`) → lane `PLANNING` taskdir sama dengan `reentry_reason` — kecuali taskdir **tanpa ledger `## Chain`** (rute `plan` jalur `RCA`/`debug`, bagian 1); brief `READY` → `architect`; `BRD.md`/`PRD.md` `DRAFT` atau hop ledger terbuka → `analyst`; taskdir baru hanya untuk permintaan baru, bila seluruh brief `DONE`/`SUPERSEDED` **dan** `REPORT.md` terbit, atau lewat `## Failure path` butir 7. Salin laporan explorer ke `<taskdir>/.explore/gate-<slug>.md`.
+1. **Provisi taskdir** `backenddev/docs/<YYMMDDhhmm>-<slug>/` menurut tabel `references/gate-lifecycle.md` bagian 1 dan `references/decisions.md` bagian 4: pakai ulang taskdir yang ada; brief `BLOCKED` atau `HALT.md` aktif (bukan `status: DICABUT`) → lane `PLANNING` taskdir sama dengan `reentry_reason` — kecuali taskdir **tanpa ledger `## Chain`** (rute `plan` jalur `RCA`/`debug`, bagian 1); brief `READY` → `architect`; `PRD.md` `DRAFT` atau hop ledger terbuka → `analyst`; taskdir baru hanya untuk permintaan baru, bila seluruh brief `DONE`/`SUPERSEDED` **dan** `REPORT.md` terbit, atau lewat `## Failure path` butir 7. Salin laporan explorer ke `<taskdir>/.explore/gate-<slug>.md`.
 2. **Isolasi branch**: cabangkan dari `base_branch`, bukan dari `HEAD` aktif (`references/gate-lifecycle.md` bagian 2).
    - 2a. **Akar `DEFECT_RCA`**, sesudah branch aktif: panggil `backend:task` (`chain` kosong, `risk` Keputusan 2, `evidence` Fase 1) kecuali `TASK.md` sudah ada (bagian 1a).
 3. **Baseline build**: lane `PLANNING`/`EXEC_BRIEF` yang menyentuh `src/` → jalankan `build` profil sesudah branch aktif; merah → minta keputusan user; toolchain tidak tersedia → catat `tidak dijalankan` (`gate-lifecycle.md` bagian 3).
@@ -95,7 +95,7 @@ Jalankan untuk rute yang menghasilkan artefak rancangan atau kode; lewati lane `
 
 ## Guardrails
 
-- **FASE PLANNING MILIK `analyst`**: gerbang berhenti pada provisi taskdir, branch, dan `risk`. Dilarang memanggil `task`, `business-analysis`, `system-analysis`, atau `plan` langsung pada lane `PLANNING`, dan dilarang memutuskan temuan cukup dikerjakan tanpa `PRD.md`.
+- **FASE PLANNING MILIK `analyst`**: gerbang berhenti pada provisi taskdir, branch, dan `risk`. Dilarang memanggil `task`, `system-analysis`, atau `plan` langsung pada lane `PLANNING`, dan dilarang memutuskan temuan cukup dikerjakan tanpa `PRD.md`.
 - **PENCABANGAN HANYA DARI BASE BRANCH**: dilarang bercabang di atas branch kerja lain.
 - **COMMIT ARTEFAK MILIK PENULISNYA**: gerbang meng-commit hanya artefak `profile`, `audit`, `document-api` di Fase 5; dokumen taskdir tidak pernah di-commit. Dilarang staging wildcard.
 - **LARANGAN GIT DESTRUKTIF**: dilarang `git push`, `git merge`, `git rebase`, `gh pr create`, atau `git branch -D` tanpa otorisasi eksplisit user.
@@ -125,7 +125,7 @@ Re-entry Fase 5 memakai `### TECH-LEAD RE-ENTRY DECISION` berslot **Pengirim Bal
 4. **Balikan explorer gagal** (`confidence: low`, payload rusak): pertajam `{objective}`, ulangi sekali, lalu sapuan manual dicatat di slot `Bukti`. Dilarang mengarang temuan.
 5. **Commit hulu gagal**: commit berkasnya di gerbang dengan format pesan penulisnya, catat penyimpangan di laporan re-entry.
 6. **Ambiguitas ekstrem** (3 pertanyaan tak dijawab): blast radius terkecil, naikkan `risk` satu tingkat, serahkan ke lane `PLANNING`.
-7. **Rantai planning tertahan** (`analyst` bervonis `NOT_READY_FOR_IMPLEMENTATION`): selesaikan akar yang dilaporkan, lalu berangkatkan ulang lane `PLANNING` pada taskdir yang sama dengan `reentry_reason` terisi. Dilarang membuat taskdir baru atau menambal artefak rancangan sendiri. **Plafon tertembus** (`analyst` Failure path 4, 5, 7–9) → `AskUserQuestion`: **rumuskan ulang di taskdir baru** atau **hentikan** (`gate-lifecycle.md` bagian 1). Butir 10 (batch dipecah) → tawarkan `backend:ticket` per pecahan.
+7. **Rantai planning tertahan** (`analyst` bervonis `NOT_READY_FOR_IMPLEMENTATION`): selesaikan akar yang dilaporkan, lalu berangkatkan ulang lane `PLANNING` pada taskdir yang sama dengan `reentry_reason` terisi. Dilarang membuat taskdir baru atau menambal artefak rancangan sendiri. **Plafon tertembus** (`analyst` Failure path 4, 5, 7–9) → `AskUserQuestion`: **rumuskan ulang di taskdir baru** atau **hentikan** (`gate-lifecycle.md` bagian 1). Butir 10 (batch dipecah) → tawarkan `backend:ticket` per pecahan. Butir 11 → user ke `analyst:intake`.
 
 ## STYLE
 

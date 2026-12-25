@@ -32,7 +32,7 @@ from typing import Any, Dict, List, Tuple
 from precondition_lib import TASKDIR_ACTION, check_taskdir, cli, find_repo_root
 
 NAME = "JOURNEY.md"
-HOPS = ("TECH_LEAD", "TASK", "BRD", "PRD", "BRIEF", "READY", "ARCHITECT", "REVIEW")
+HOPS = ("TECH_LEAD", "TASK", "PRD", "BRIEF", "READY", "ARCHITECT", "REVIEW")
 MAX_TEKS = 280          # target; 281–MAX_TEKS_KERAS diterima dengan WARN (B2)
 MAX_TEKS_KERAS = 360
 MAX_KALIMAT = 2

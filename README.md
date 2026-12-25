@@ -7,7 +7,7 @@ memahami seluruh aplikasi satu perusahaan dan kerja langsung dengan server nataf
 | Plugin | Versi | Fungsi | Titik masuk |
 |---|---|---|---|
 | [`analyst`](src/plugins/analyst/README.md) | 0.18.0 | Permintaan pengguna/stakeholder (satu, atau hingga lima sekaligus secara berurutan) menjadi `TICKET.md` non-teknis (user story, acceptance criteria, aturan bisnis), atau perubahan struktur dari lead engineer menjadi tiket `TECH` berbukti `file:baris`, lewat elisitasi, review independen, dan persetujuan; catatan kasar rapat menjadi `NOTULEN.md` | `/analyst:intake`, `/analyst:notulen` |
-| [`backend`](src/plugins/backend/README.md) | 0.18.0 | Kerja backend 7 stack (Java Spring, Go, Node, Bun, Rust, PHP, CodeIgniter 4): profil, TASK/BRD/PRD/brief, eksekusi, review, dan laporan | `/backend:tech-lead` |
+| [`backend`](src/plugins/backend/README.md) | 0.18.0 | Kerja backend 7 stack (Java Spring, Go, Node, Bun, Rust, PHP, CodeIgniter 4): profil, TASK/PRD/brief, eksekusi, review, dan laporan | `/backend:tech-lead` |
 | [`frontend`](src/plugins/frontend/README.md) | 0.25.0 | Kerja frontend (React + Vite, React Native/Expo, SvelteKit, Svelte + Vite): alur layar, bentuk layar, kontrak, brief, eksekusi, review, dan laporan dengan ledger approval | `/frontend:lead` |
 | [`quickdev`](src/plugins/quickdev/README.md) | 0.16.1 | **Pengembangan dihentikan (23 Des 2026); pakai [`planning`](skills/planning/SKILL.md).** Alur ringan tiga tahap untuk repo kecil di stack apa pun: `plan` (telusur kode, klarifikasi, satu berkas rencana), `execute`, dan `review`, tanpa taskdir, subagent, maupun profil repo | `/quickdev:plan` |
 | [`nataflow`](src/plugins/nataflow/README.md) | 0.1.1 | Artifact nataflow: halaman HTML mandiri yang dinilai gerbang kontrak halaman lalu di-upsert ke project milik MCP key, tanpa berkas di repo | `/nataflow:create-artifact` |
@@ -119,7 +119,7 @@ yang masih memakai `mcp_server` (nama server MCP di Claude Code) gagal dengan pe
 | `fullstack` | kontrak BE+FE → task induk (config di root multi-repo) | sinkron dilewati | segmen `nataflow GAGAL`, kontrak tetap di disk |
 | `product` | tidak dipakai | — | — |
 
-**Risiko yang perlu diketahui.** Sejak Langkah 24 dokumen taskdir backend/frontend (`TASK.md`, BRD/PRD, brief,
+**Risiko yang perlu diketahui.** Sejak Langkah 24 dokumen taskdir backend/frontend (`TASK.md`, PRD, brief,
 `REVIEW.md`, `REPORT.md`) tidak di-commit. Tanpa server nataflow, satu-satunya salinan dokumen itu ada di disk
 mesin kerja: kehilangan disk berarti kehilangan jejak audit rantai, sementara kode tetap aman di git. Repo yang
 membutuhkan jejak itu tanpa nataflow perlu mencadangkan `backenddev/docs/` dan `frontenddev/docs/` sendiri.

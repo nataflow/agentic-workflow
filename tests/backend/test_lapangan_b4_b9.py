@@ -102,9 +102,9 @@ def test_tiket_delegasi_lanjut_satu_batch_tanpa_tanya():
 @pytest.mark.regression("B4")
 def test_sumbu_kontrak_mengakui_tiket_cepat_aditif():
     rules = _read("analyst/references/chain-rules.md")
-    assert "**Tiket `backend:ticket` sebagai kontrak tersepakati (B4).**" in rules
+    assert "**Sumber kontrak tersepakati (B4, 44 F8, 48 D3).**" in rules
     # Diteruskan ke plan pada chain BRIEF; tanpa itu pemicu eskalasi 1 menaikkan chain kembali.
-    assert "Hop `BRIEF` memikulnya hanya pada chain `BRIEF`" in rules
+    assert "Pada chain `PRD_BRIEF` hop `BRIEF` tidak memikulnya" in rules
     assert "pada chain `BRIEF` juga `ticket_source`" in _read("analyst/SKILL.md")
 
 

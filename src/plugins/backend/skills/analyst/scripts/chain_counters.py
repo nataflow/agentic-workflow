@@ -3,7 +3,7 @@
 
 `analyst` memegang lima plafon (re-entry, transisi chain, amandemen akar,
 penolakan user per hop, pengembalian `## Open questions` per hop), dan
-`business-analysis`/`system-analysis` masing-masing plafon ronde reviewer.
+`system-analysis`/`plan` masing-masing plafon ronde reviewer.
 Hitungan yang hanya hidup di ingatan sesi hilang saat compaction atau
 pemanggilan ulang, sehingga loop analyst ↔ gerbang dapat melewati plafonnya
 tanpa terdeteksi. Skrip ini satu-satunya penulis tabel `## Counters`.
@@ -23,7 +23,8 @@ entri log tertangkap sebagai suntingan tangan (09 E20, 11 H13).
                      loopnya tetap dibatasi plafon `reentry`
 
 Kunci: `reentry`, `chain_transition`, `root_amendment`, dan kunci ber-hop
-`reject:<HOP>`, `oq_return:<HOP>`, `review_round:<HOP>` (`HOP` = BRD | PRD | BRIEF).
+`reject:<HOP>`, `oq_return:<HOP>`, `review_round:<HOP>` (`HOP` = PRD | BRIEF). Kunci ber-hop `BRD` di tabel
+taskdir lama tetap terbaca, tetapi tidak bisa di-bump (48 D9).
 
 Zero external dependencies (Python Standard Library only).
 """
@@ -38,7 +39,8 @@ from typing import Dict, List, Tuple
 PLAFON = {"reentry": 2, "chain_transition": 2, "root_amendment": 2,
           "reject": 2, "oq_return": 2, "review_round": 2}
 PER_HOP = {"reject", "oq_return", "review_round"}
-HOPS = ("BRD", "PRD", "BRIEF")
+HOPS = ("PRD", "BRIEF")
+LEGACY_HOPS = ("BRD",)           # hop yang dicabut; barisnya di `## Counters` lama bukan suntingan tangan
 _SECTION = re.compile(r"^## Counters[ \t]*\n(.*?)(?=^## |\Z)", re.M | re.S)
 _ROW = re.compile(r"^\|\s*([\w:]+)\s*\|\s*(\d+)\s*\|", re.M)
 
@@ -53,6 +55,9 @@ def unknown_keys(counters: Dict[str, int]) -> List[str]:
     """Kunci yang tidak sah menurut `validate_key` — baris tulisan tangan atau salah ketik."""
     bad = []
     for k in counters:
+        base, _, hop = k.partition(":")
+        if base in PER_HOP and hop in LEGACY_HOPS:
+            continue
         try:
             validate_key(k)
         except ValueError:
@@ -103,8 +108,9 @@ def tampered(entries: List[Tuple[Dict[str, int], str]], current: Dict[str, int])
     problems = []
     for (before, prev_op), (after, op) in zip(versions, versions[1:]):
         kind, _, arg = op.partition(":")
-        reentered = kind == "reset" and arg in HOPS and prev_op == "bump:reentry"
-        reopened = HOPS[HOPS.index(arg):] if reentered else ()
+        order = LEGACY_HOPS + HOPS      # log taskdir lama boleh memuat `reset:BRD`
+        reentered = kind == "reset" and arg in order and prev_op == "bump:reentry"
+        reopened = order[order.index(arg):] if reentered else ()
         for k, v in before.items():
             now = after.get(k, 0)
             if now >= v:
@@ -134,7 +140,7 @@ def validate_key(key: str) -> str:
         raise ValueError(f"kunci tak dikenal: {key}")
     if (base in PER_HOP) != bool(hop) or (hop and hop not in HOPS):
         raise ValueError(f"kunci `{key}` salah bentuk — "
-                         f"{'wajib `' + base + ':<BRD|PRD|BRIEF>`' if base in PER_HOP else 'tanpa hop'}")
+                         f"{'wajib `' + base + ':<PRD|BRIEF>`' if base in PER_HOP else 'tanpa hop'}")
     return base
 
 
@@ -165,7 +171,8 @@ def main():
     bad = unknown_keys(counters)
 
     if args.check:
-        over = [k for k, v in counters.items() if k.split(":")[0] in PLAFON and v > PLAFON[k.split(":")[0]]]
+        over = [k for k, v in counters.items() if k.split(":")[0] in PLAFON and v > PLAFON[k.split(":")[0]]
+                and k.partition(":")[2] not in LEGACY_HOPS]     # hop yang dicabut tidak punya Failure path
         # Tabel disk dinilai terhadap entri log terakhir: penurunan tangan apa pun tertangkap.
         drops = tampered(history(Path(args.taskdir)), counters)
         status = "FAIL" if over or bad or drops else "PASS"

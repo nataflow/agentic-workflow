@@ -54,7 +54,6 @@ VALID_ENTRY_MODES = {"PRD", "RCA", "LANGSUNG"}
 # entry_mode yang sah dipikul tiap chain (chain-rules.md bagian 2.1).
 # Chain ber-PRD wajib masuk lewat jalur PRD; chain BRIEF lewat jalur LANGSUNG.
 CHAIN_ENTRY_MODES = {
-    "BRD_PRD_BRIEF": "PRD",
     "PRD_BRIEF": "PRD",
     "BRIEF": "LANGSUNG",
 }
@@ -619,7 +618,7 @@ def main():
     parser = argparse.ArgumentParser(description="Plan Preconditions Validator")
     parser.add_argument("--taskdir", type=str, default=None, help="Task directory path")
     parser.add_argument("--entry-mode", type=str, default=None, help="Entry mode WAJIB eksplisit (PRD | RCA | LANGSUNG); tidak ada nilai bawaan")
-    parser.add_argument("--chain", type=str, default=None, help="Chain enum (BRD_PRD_BRIEF | PRD_BRIEF | BRIEF); fallback: frontmatter chain: TASK.md")
+    parser.add_argument("--chain", type=str, default=None, help="Chain enum (PRD_BRIEF | BRIEF); fallback: frontmatter chain: TASK.md")
     parser.add_argument("--risk", type=str, default=None, help="Plafon risk Check K (BREAKING | MAJOR | MINOR); fallback: frontmatter risk: TASK.md")
     parser.add_argument("--file-scope", type=str, default=None, help="Slot File Scope laporan rute gerbang; pembanding Check E")
     parser.add_argument("--root", type=str, default=None, help="Root path of target repository")

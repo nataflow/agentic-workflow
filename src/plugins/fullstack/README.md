@@ -107,7 +107,8 @@ nama config (mis. `WMS_API_URL`), bukan nilainya, karena scout dilarang membuka 
 
 ## Kerja Lintas BE+FE
 
-Langkah 44 menyiapkan jalan supaya frontend tidak menunggu backend, sebelum BRD/PRD dihapus dari plugin backend:
+Langkah 44 menyiapkan jalan supaya frontend tidak menunggu backend. Sejak backend 0.31.0 (Langkah 48) BRD backend
+dihapus dan PRD hanya terbit untuk kontrak yang belum disepakati di tiket atau kontrak ini:
 
 ```
 analyst:intake (bisnis) ─┐
@@ -198,4 +199,3 @@ Semua artefak tinggal di root, tidak di repo anak. Root bukan repo git, jadi tid
 - Sinkron peta atau laporan ke nataflow (kontrak sudah, Langkah 44).
 - Relasi subtask asli di nataflow; tiket turunan merujuk induk lewat metadata `contract_key`.
 - Lebih dari satu backend atau frontend dalam satu kontrak.
-- Penghapusan BRD/PRD backend; menunggu uji lapangan kontrak fullstack.

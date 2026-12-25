@@ -18,7 +18,7 @@ Dibaca di Phase 1 (`SKILL.md`) bersama panduan elisitasi; dipakai tiap giliran P
 | Integrasi dengan aplikasi lain | "lewat API", sistem mitra | "Siapa yang memanggilnya, dan apa yang mereka terima bila permintaannya ditolak?" (panduan bagian 6) | `Aktor`, `Aturan Bisnis` |
 | Waktu tunggu | keluhan lambat, data besar | "Paling lama berapa detik boleh menunggu sampai hasilnya muncul?" | `Aturan Bisnis` atau `Ukuran Keberhasilan` |
 
-**Kasus batas** — sapu kelimanya untuk tiap aksi yang mengubah data; kategorinya sama dengan taksonomi kasus batas BRD `backend:business-analysis`, sehingga BRD yang menyerap tiket tidak perlu menanyakannya ulang. Jawabannya masuk `Kasus Khusus`:
+**Kasus batas** — sapu kelimanya untuk tiap aksi yang mengubah data; sejak BRD backend dicabut (backend 0.31.0), kasus batas yang tidak tertulis di tiket tidak disapu ulang di hilir. Jawabannya masuk `Kasus Khusus`:
 
 1. **Data kosong** — "Belum ada datanya sama sekali, apa yang terlihat?"
 2. **Dobel** — "Tombolnya ditekan dua kali, atau dua orang mengubah bersamaan?"

@@ -39,7 +39,7 @@ def potong(text, heading, anchor, end=None):
 # (skill, heading seksi, langkah materai, batas butir, dokumen) — backend
 BE_CASES = [
     ("task", "### Fase 5 — Penulisan & Penguncian Akar", "doc_seal.py root --taskdir", "\n6. ", "TASK"),
-    ("analyst", "### Fase 4 — Gerbang Dokumen", "doc_seal.py approve --taskdir", "\n5. ", "BRD/PRD"),
+    ("analyst", "### Fase 4 — Gerbang Dokumen", "doc_seal.py approve --taskdir", "\n5. ", "PRD"),
     ("analyst", "### Fase 6", "doc_seal.py tick --taskdir", "\n1. ", "BRIEF"),
     ("architect", "### Fase 4 — Gerbang Verifikasi Penutup", "**Dispatch Code Reviewer**", "\n3. ", "REVIEW"),
     ("report", "### Fase 4 — Penulisan Laporan", "templates/report-template.md", "\n5. ", "REPORT"),

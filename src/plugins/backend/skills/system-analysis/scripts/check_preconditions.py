@@ -23,11 +23,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_common"))
 from precondition_lib import (  # noqa: E402
     dirty_paths,
     is_under,
-    approval_verdict,
     TASKDIR_ACTION,
     check_taskdir,
     declared_chain,
-    doc_status,
     find_agent,
     find_repo_root,
     format_text,
@@ -61,8 +59,8 @@ class PreconditionChecker:
     def _effective_chain(self) -> Optional[str]:
         """Chain dari parameter, atau frontmatter `chain:` TASK.md sebagai fallback.
 
-        Kebutuhan BRD dibaca dari ledger rantai, bukan dari risk_level maupun
-        keberadaan berkas (analyst/references/chain-rules.md bagian 1.3).
+        Hop PRD dibaca dari ledger rantai, bukan dari risk_level maupun keberadaan berkas
+        (analyst/references/chain-rules.md bagian 1.3).
         """
         if self.chain_arg:
             return self.chain_arg
@@ -77,7 +75,7 @@ class PreconditionChecker:
 
     def run_all(self) -> bool:
         """Run checks 1 through 8."""
-        self._check_1_brd_and_risk_level()
+        self._check_1_chain_and_risk_level()
         self._check_2_profile()
         self._check_3_taskdir()
         self._check_4_read_write_access()
@@ -87,9 +85,9 @@ class PreconditionChecker:
         self._check_8_explorer_dispatcher()
         return all(r["status"] == "PASS" for r in self.results)
 
-    def _check_1_brd_and_risk_level(self):
+    def _check_1_chain_and_risk_level(self):
         check_id = 1
-        name = "BRD & Chain Alignment"
+        name = "Chain & Risk Alignment"
 
         def fail(summary: str, action: str):
             self.results.append({
@@ -117,7 +115,7 @@ class PreconditionChecker:
         chain_err = self._chain_error()
         if chain_err:
             fail(chain_err,
-                 "Sertakan --chain <BRD_PRD_BRIEF | PRD_BRIEF> dari `backend:analyst`, atau perbaiki frontmatter "
+                 "Sertakan --chain PRD_BRIEF dari `backend:analyst`, atau perbaiki frontmatter "
                  "chain: TASK.md lewat `backend:analyst`; nilai asing berarti salah rute.")
             return
 
@@ -131,61 +129,16 @@ class PreconditionChecker:
             return
 
         chain = self._effective_chain()
-        if chain not in ("BRD_PRD_BRIEF", "PRD_BRIEF"):
+        if chain != "PRD_BRIEF":
             fail(
                 f"Chain '{chain or 'tidak terbaca'}' bukan chain ber-PRD",
-                "Sertakan --chain <BRD_PRD_BRIEF | PRD_BRIEF> dari `backend:analyst`, atau pastikan TASK.md memuat frontmatter chain:. Kebutuhan BRD dibaca dari ledger rantai, bukan dari risk_level maupun keberadaan berkas.",
+                "Sertakan --chain PRD_BRIEF dari `backend:analyst`, atau pastikan TASK.md memuat frontmatter chain:. "
+                "Hop PRD dibaca dari ledger rantai, bukan dari risk_level maupun keberadaan berkas.",
             )
             return
 
-        brd_file = self.td.path / "BRD.md"
-        brd_exists = brd_file.exists()
-
-        if chain == "PRD_BRIEF":
-            if brd_exists:
-                fail(
-                    "Chain PRD_BRIEF tetapi taskdir memuat BRD.md",
-                    "Artefak di luar chain berarti salah rute; laporkan ke `backend:analyst`. Dilarang menghapus artefak atau memakainya sebagai acuan.",
-                )
-                return
-            ok("Chain PRD_BRIEF tanpa BRD.md (sah pada risk level mana pun; source_brd bertanda tidak ada)")
-            return
-
-        # chain == BRD_PRD_BRIEF
-        if not brd_exists:
-            fail(
-                "Chain BRD_PRD_BRIEF tetapi BRD.md tidak ada — rantai putus",
-                "Kembalikan rute ke `backend:analyst` untuk menyelesaikan hop BRD sebelum hop PRD berangkat.",
-            )
-            return
-
-        # Status hanya dari frontmatter blok `---` pertama: kalimat aturan bisnis
-        # seperti "Order dengan status: DRAFT ditolak" di badan tidak ikut dibaca.
-        status, why = doc_status(brd_file, ("DRAFT", "APPROVED"))
-        if status is None:
-            fail(
-                f"Status BRD.md tidak terbaca dari frontmatter ({why})",
-                "Frontmatter BRD.md wajib memuat `status: DRAFT` atau `status: APPROVED` di blok `---` pertama; kembalikan ke `backend:analyst` bila rusak.",
-            )
-            return
-        if status == "DRAFT":
-            fail(
-                "BRD.md masih berstatus DRAFT",
-                "Kembalikan ke `backend:analyst`: hanya skill itu yang menulis status APPROVED, di gerbang dokumen Fase 4-nya sesudah persetujuan user.",
-            )
-            return
-
-        bound, why = approval_verdict(self.root, brd_file, "BRD")
-        if not bound:
-            fail(
-                f"BRD.md APPROVED tidak terikat materai approval: {why}",
-                "Kembalikan ke `backend:analyst`: `APPROVED` sah hanya lewat `doc_seal.py approve --doc BRD` "
-                "sesudah persetujuan user (chain-rules bagian 4 butir 5); BRD yang berubah sesudahnya wajib "
-                "melewati gerbang dokumen lagi.",
-            )
-            return
-
-        ok(f"Chain BRD_PRD_BRIEF terikat BRD.md berstatus APPROVED ({why})")
+        # `BRD.md` peninggalan taskdir lama tidak dinilai dan tidak menjadi acuan (48 D9).
+        ok(f"Chain PRD_BRIEF pada risk {self.risk_level_arg}")
 
     def _check_2_profile(self):
         check_id = 2
@@ -475,7 +428,7 @@ def main():
     parser = argparse.ArgumentParser(description="System-Analysis Preconditions Validator")
     parser.add_argument("--taskdir", type=str, default=None, help="Task directory path")
     parser.add_argument("--risk-level", type=str, default=None, help="Risk level (BREAKING | MAJOR)")
-    parser.add_argument("--chain", type=str, default=None, help="Chain enum (BRD_PRD_BRIEF | PRD_BRIEF); fallback: frontmatter chain: TASK.md")
+    parser.add_argument("--chain", type=str, default=None, help="Chain enum (PRD_BRIEF); fallback: frontmatter chain: TASK.md")
     parser.add_argument("--root", type=str, default=None, help="Root path of target repository")
     parser.add_argument("--json", action="store_true", help="Output JSON format")
     args = parser.parse_args()

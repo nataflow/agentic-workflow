@@ -71,7 +71,12 @@ banyak **satu** `AskUserQuestion`, opsi berasal dari temuan kode. Selain itu jan
    menambah `--kontrak <path> --induk-ac <n,…>`, dan `new` menyalin kontrak ke `CONTRACT.md` di ticketdir.
 2. Isi kelima seksi `TICKET.md` di path keluaran `new`, ganti seluruh placeholder `<isi: …>`:
    - `## Kondisi Sekarang` — butir fakta berbukti `` `path:baris` `` atau `` `path:awal-akhir` `` relatif root repo.
-   - `## Perubahan` — keadaan target per butir, menyebut simbol dan berkas sasaran.
+   - `## Perubahan` — keadaan target per butir, menyebut simbol dan berkas sasaran. Butir yang mengubah kontrak
+     ditulis **konkret**, karena kartu ini menjadi kontrak tersepakati dan `backend:analyst` menahan PRD hanya untuk
+     yang tertulis di sini (48 D4): endpoint dengan method dan path; field dengan nama, tipe, dan sifat
+     wajib/opsional; transisi status dengan dari → ke, pemicu, dan syaratnya; validasi lintas-field dengan aturan
+     dan galatnya; permission dengan peran per endpoint. Butir samar ("sesuaikan validasinya", "tambah field yang
+     perlu") tidak dihitung kesepakatan dan membuat rantai menerbitkan PRD untuk permukaan itu.
    - `## Acceptance Criteria` — `- **AC-{n}**: …` berurutan dari 1, paling banyak 5 (10 di mode delegasi),
      masing-masing bisa diverifikasi dari luar (response, status, data tersimpan, pesan galat).
    - `## Dampak Kontrak` — baris pertama diawali `aditif`, `mengubah`, `menghapus`, atau `tidak ada`, lalu siapa

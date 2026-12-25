@@ -8,7 +8,7 @@ pernah lewat konteks model. Tanpa `--push` keluarannya argumen tool per fase (uj
 
 - `--taskdir <td>`: workdir `backenddev:<repo>:<td>` tertaut ke task tiket (`ticket_source`: tiket analyst, atau
   tiket `backend:ticket` yang dicerminkan `ticket.py sync`, 40 T3) atau ke task baru ber-`workdir_key`. Dokumen taskdir tidak di-commit (Langkah 24), jadi isinya diambil dari disk (24 K14),
-  hanya yang stabil: `TASK.md` berakar terkunci (`base_commit`); `BRD.md`/`PRD.md` hanya `APPROVED` dengan
+  hanya yang stabil: `TASK.md` berakar terkunci (`base_commit`); `PRD.md` hanya `APPROVED` dengan
   `approved_seal` utuh; brief yang sudah dikunci (`sidik_kontrak`), semua status; `RCA.md`, `report-NN.md`,
   `HALT.md`, `REVIEW.md`, `REPORT.md` apa adanya; `.explore/` tidak pernah. Metadata `commit` kosong, `head` = sha
   `HEAD` saat sinkron. Status workdir: `REPORT.md` → `done`, `HALT.md` yang belum dicabut atau brief `BLOCKED` →
@@ -65,11 +65,11 @@ from precondition_lib import (  # noqa: E402
 
 SOURCE = "backenddev"
 PREFIX = "SYNC-PAYLOAD"
-FIXED_TYPES = {"TASK.md": "task", "BRD.md": "brd", "PRD.md": "prd", "RCA.md": "rca", "HALT.md": "halt",
+FIXED_TYPES = {"TASK.md": "task", "PRD.md": "prd", "RCA.md": "rca", "HALT.md": "halt",
                "REVIEW.md": "review", "REPORT.md": "report"}
 BRIEF_NAME = re.compile(r"^brief-\d{2}-[^/]+\.md$")
 UNIT_REPORT = re.compile(r"^report-\d{2}\.md$")
-APPROVAL_DOCS = ("brd", "prd")                         # hanya APPROVED yang didorong (D2)
+APPROVAL_DOCS = ("prd",)                               # hanya APPROVED yang didorong (D2)
 REPO_DOCS = {"audit": ("backenddev/issues", "audit"), "api": ("docs/api", "api.doc"),
              "profile": (PROFILE_DIR_REL, "profile")}
 TASK_SECTIONS = ("Description", "Success Criteria", "Out of Scope")
@@ -100,7 +100,7 @@ def build_disk_doc(key: str, rel: str, doc_type_: str, text: str, repo: str, hea
 
 
 def stable(kind: str, text: str) -> bool:
-    """Dokumen taskdir yang sudah stabil (D2): BRD/PRD `APPROVED` bermaterai utuh, brief yang sudah dikunci."""
+    """Dokumen taskdir yang sudah stabil (D2): PRD `APPROVED` bermaterai utuh, brief yang sudah dikunci."""
     if kind in APPROVAL_DOCS:
         seal = ns.frontmatter_value(text, "approved_seal")
         return doc_status(text) == "APPROVED" and bool(seal) and seal == doc_seal(text)

@@ -86,11 +86,19 @@ skeletons), `dispatcher/` (prompts used to dispatch subagents), `scripts/`, and 
   `approved_seal_norm` carries the normalized one; `ticket_seal`/`ticket_seal_norm` are copied into backend and
   frontend `precondition_lib.py` (`tests/test_a1_ticket_source.py` asserts equal output).
 - **backend** — entry `backend:tech-lead` picks a lane/risk/taskdir, then `backend:analyst` orchestrates a
-  document chain (TASK → optional BRD → optional PRD → briefs) with reviewer subagents and user approval,
-  then `backend:architect` runs READY briefs sequentially through `code-implementor` (commits per brief),
+  document chain (TASK → optional PRD → briefs) with reviewer subagents and user approval. Step 48 removed BRD
+  (skill `business-analysis`, agent `brd-reviewer`, chain `BRD_PRD_BRIEF`): an unagreed business rule is asked once
+  in `analyst` Fase 1 (answers land in `TASK.md` `## Description` as `- Keputusan user: …`) or stops the chain with
+  `BUTUH_TIKET_ANALYST` toward `analyst:intake`. PRD is issued only for `risk: BREAKING`, a contract delta not
+  written concretely in an agreed source (`## Perubahan` of a `backend:ticket` card, or a fullstack contract copy),
+  or a surface without evidence; it copies agreed sources verbatim (`prd-reviewer` focus 8) and never formulates
+  business rules. Chains are `PRD_BRIEF | BRIEF`; a legacy `chain: BRD_PRD_BRIEF` is read as `PRD_BRIEF`
+  (`LEGACY_CHAINS` in `precondition_lib.py`) and never written, and legacy `BRD` ledger lines, `BRD.md`, and
+  `…:BRD` counter keys are ignored. The final `analyst` gate has 11 predicates (C, H, H2, J retired, letters kept).
+  Then `backend:architect` runs READY briefs sequentially through `code-implementor` (commits per brief),
   closing verification, a single `code-reviewer` pass, and `report`. Artifacts live in the *user's* repo
   under `backenddev/docs/<taskdir>/`, which is gitignored and never committed (step 24). Integrity is a content
-  seal on disk written by `skills/_common/doc_seal.py`: `root` (`base_commit` = HEAD), `approve` (BRD/PRD
+  seal on disk written by `skills/_common/doc_seal.py`: `root` (`base_commit` = HEAD), `approve` (PRD
   `approved_seal` + ledger tick `@ APPROVED <sidik12>`), `lock-briefs` (`sidik_kontrak`), `tick --hop BRIEF`,
   `cabut-halt` (`HALT.md` `status: DICABUT`), `buka-done` (the only `DONE → READY`, when no unit commit proves it). Brief DONE is proven by a code commit with the brief's
   `commit_message` in `base_commit..HEAD`; `REVIEW.md` is stale once code lands after its `range:` head.
@@ -192,7 +200,7 @@ skeletons), `dispatcher/` (prompts used to dispatch subagents), `scripts/`, and 
   in `.fullstack/abaikan` (gitignore-style patterns) are skipped by every script. `fullstack_lib.py` copies
   `SKIP_DIRS`/`STACKS` from backend `hooks/detect.py` (a test asserts equality), and `tests/fullstack/
   test_profile_anchor_21.py` pins the backend/frontend profile-template anchors the parser reads. No hooks.
-  Step 44 adds cross-repo work before BRD/PRD removal: `fullstack:lead` routes from disk state, `fullstack:ticket`
+  Step 44 adds cross-repo work (the groundwork for step 48's BRD removal): `fullstack:lead` routes from disk state, `fullstack:ticket`
   (`tiket.py`, `.fullstack/tickets/`) writes a clear FE+BE ticket, `fullstack:contract` (`contract.py`,
   `.fullstack/kontrak/`) seals a BE+FE `CONTRACT.md` after `contract-reviewer` PASS on the current sidik, and
   `fullstack:delegate` (`delegate.py check|status|close`) splits it into one ticket per repo via

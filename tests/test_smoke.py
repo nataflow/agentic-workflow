@@ -112,7 +112,6 @@ CASES = [
     ("backend/skills/architect/scripts/close_brief.py",
      ["--brief", f"{BE_TD}/brief-01.md", "--sha", "HEAD", "--json"], True, None),
     ("backend/skills/audit/scripts/check_preconditions.py", ["--json"], True, None),
-    ("backend/skills/business-analysis/scripts/check_preconditions.py", ["--taskdir", BE_TD, "--json"], True, None),
     ("backend/skills/debug/scripts/check_preconditions.py", ["--taskdir", BE_TD, "--json"], True, None),
     ("backend/skills/document-api/scripts/check_preconditions.py", ["--domain", "order", "--json"], True, None),
     ("backend/skills/plan/scripts/check_preconditions.py", ["--taskdir", BE_TD, "--json"], True, None),
