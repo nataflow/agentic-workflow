@@ -447,7 +447,10 @@ class BriefValidator:
                     continue
                 stem = Path(f).name
                 stem = stem[: stem.rfind(".")] if "." in stem else stem
-                if not any(Path(t).name.startswith(stem + ".") for t in tests):
+                # Modul rune `x.controller.svelte.ts` berpasangan dengan `x.controller.svelte.test.ts` maupun
+                # `x.controller.test.ts` (47 V2): `.svelte` di situ penanda kompilator, bukan bagian nama unit.
+                stems = [stem] + ([stem[: -len(".svelte")]] if stem.endswith(".svelte") else [])
+                if not any(Path(t).name.startswith(s + ".") for t in tests for s in stems):
                     problems.append(
                         f"{b['name']}: `{f}` berlayer logic tanpa berkas test pendamping "
                         "di `files_touched` yang sama"
@@ -901,6 +904,12 @@ class BriefValidator:
                              and f not in self._deleted(brief)]
                     if not tests:
                         continue
+                    if brief["status"] == "READY":
+                        # Unit belum dieksekusi (47 V1): test `CREATE` belum ada, dan test `MODIFY` sudah ada di
+                        # disk tetapi belum memuat nomor AC — implementor yang menuliskannya. Nomor itu ditagih
+                        # begitu brief `DONE` (validator ini dijalankan lagi oleh prasyarat `architect`).
+                        landed = True
+                        break
                     for t in tests:
                         path = self.root / t
                         if path.is_file() and re.search(
@@ -909,7 +918,7 @@ class BriefValidator:
                             landed = True
                             break
                         if not path.is_file():
-                            landed = True  # berkas test masih CREATE; ditagih di penutup
+                            landed = True  # berkas test tidak lagi di disk; ditagih verifikasi penutup
                             break
                     if landed:
                         break

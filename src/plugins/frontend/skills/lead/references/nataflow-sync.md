@@ -11,7 +11,7 @@ Disk (dokumen taskdir) dan git (dokumen tingkat repo) tetap sumber kebenaran; na
 | Skill | Titik | Target |
 |---|---|---|
 | `task` | Phase 4 sesudah `chain.py root` | `--taskdir <taskdir>` |
-| `lead` | Keadaan `AKAR` sesudah `chain.py root` tertinggal; Phase 8 sesudah `chain.py reopen`/`escalate`/`abandon`/`amend`; rute "sinkron ulang taskdir" | `--taskdir <taskdir>` |
+| `lead` | Keadaan `AKAR` sesudah `chain.py root` tertinggal; Phase 2 sesudah `chain.py seal --answer` (segel isi mundur) dan sebelum `archive_taskdir.py` atas taskdir yang baru di-`abandon`; Phase 8 sesudah `chain.py reopen`/`escalate`/`abandon`/`amend`; rute "sinkron ulang taskdir" | `--taskdir <taskdir>` |
 | `ux-design`, `ui-design`, `contract`, `plan` | Butir **Setuju**, sesudah `chain.py approve` PASS | `--taskdir <taskdir>` |
 | `architect` | Phase 4 butir 4, sesudah `REVIEW.md` lolos `validate_review.py` (verdict apa pun); Phase 5 butir 4, sesudah laporan tertunda lolos `validate_report.py` | `--taskdir <taskdir>` |
 | `architect` | Sebelum baris `ARCHITECT — …` atau blok `### ARCHITECT — BLOCKED`/`TERTAHAN`, hanya bila putaran itu tidak melewati titik review maupun laporan (rantai berhenti sebelum review, atau `REPORT.md` sudah terbit) | `--taskdir <taskdir>` |
@@ -30,7 +30,7 @@ Keluarannya tepat satu baris, yang disalin apa adanya sebagai segmen:
 
 - `nataflow workdir <nama> · <n> dokumen (<c> baru, <u> diperbarui, <s> sama)` atau `nataflow repo · <n> dokumen (…)` → selesai.
 - `nataflow dilewati` (`.claude/nataflow.json` tidak ada) → selesai.
-- `nataflow GAGAL: <sebab>` → selesai. Sebab setup (`.claude/nataflow.local.json` tidak ada, tidak diabaikan git, `url` belum diisi, atau `mcp_server` lama) disampaikan ke user apa adanya bersama bagian Prasyarat di bawah. Task kembar (`<n> task ber-… sama`) berhenti sebelum tulisan apa pun.
+- `nataflow GAGAL: <sebab>` → selesai. Sebab setup (`.claude/nataflow.local.json` tidak ada, tidak diabaikan git, `url` belum diisi, atau `mcp_server` lama) disampaikan ke user apa adanya bersama bagian Prasyarat di bawah. Task kembar (`<n> task ber-… sama`) berhenti sebelum tulisan apa pun. `upsert_document: invalid input data` diikuti petunjuk skrip: server menolak tipe dokumen yang belum terdaftar di tabel `document_type`-nya (mis. `adhoc.review` pada server yang belum pernah menerima audit frontend). Itu pekerjaan sisi server — sampaikan ke user tipe yang disebut skrip; mengulang sinkron tidak menolong sebelum tipenya didaftarkan.
 - `nataflow PILIH_WORKSPACE: <alias> (<uuid>), …` → muncul hanya untuk task baru atau dokumen repo saat `workspaces` berisi lebih dari satu entri, sebelum tulisan apa pun. Tanyakan workspace tujuan lewat `AskUserQuestion` (satu opsi per alias: label alias, deskripsi UUID), lalu jalankan ulang perintah yang sama dengan `--workspace <alias terpilih>` dan pakai segmen keluarannya.
 
 ## Larangan

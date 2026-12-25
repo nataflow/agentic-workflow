@@ -26,13 +26,14 @@
 | `detect.py` | hook `SessionStart` | Mendeteksi stack dan profil, lalu menyuntik pengingat gate `frontend:lead` | `hooks/detect.py` (identik dengan milik `backend`) |
 | `gate_text.py` | hook (teks) | Teks yang disuntik: aturan gate dan catatan status profil | `hooks/gate_text.py` |
 | `guard_bash.py` | hook `PreToolUse` | Pagar read-only untuk `frontend:code-reviewer`; pagar tulis untuk `code-implementor`, `code-explorer`, dan `doc-reviewer` | `hooks/guard_bash.py` |
-| `chain.py` | script | Satu-satunya penulis ledger, `## Riwayat Rantai`, `base_commit`, dan status `APPROVED`: `init`, `root`, `amend`, `draft`, `approve`, `reopen`, `escalate`, `abandon`, `files`, `revisions`, `verify`, `status`. Tidak pernah menjalankan git commit | `skills/_common/chain.py` |
+| `chain.py` | script | Satu-satunya penulis ledger, `## Riwayat Rantai`, `base_commit`, dan status `APPROVED`: `init`, `root`, `amend`, `draft`, `approve`, `reopen`, `escalate`, `abandon`, `seal`, `files`, `revisions`, `verify`, `status`. Tidak pernah menjalankan git commit | `skills/_common/chain.py` |
 | `review_round.py` | script | Plafon ronde reviewer dokumen (`open`, `record`, `status`, `rebuild`); ronde yang sudah diajukan dibaca dari field `review` kejadian Riwayat; `open --tambahan` membuka satu ronde tambahan per putaran atas persetujuan user (36) | `skills/_common/review_round.py` |
 | `validate_doc.py` | script | Validator `FLOW.md`/`UI.md`/`CONTRACT.md`, termasuk keterlacakan dua arah di CONTRACT | `skills/_common/validate_doc.py` |
 | `run_verification.py` | script | Menjalankan perintah verifikasi (mode `baseline`/`closing`) lewat `bash -o pipefail` dengan exit code, durasi, timeout, dan `head` baseline | `skills/_common/run_verification.py` |
 | `verify_scope.py` | script | Vonis berkas yang berubah terhadap `files_touched` brief, dan kontrak brief terhadap `sidik_kontrak`-nya | `skills/_common/verify_scope.py` |
 | `precondition_lib.py` | script (lib) | Primitif bersama semua skrip prasyarat, validator, dan `chain.py` | `skills/_common/precondition_lib.py` |
-| `taskdir_state.py` | script | Memvonis keadaan tiap taskdir beserta satu rute berikutnya (pemulihan sesi) | `skills/lead/scripts/taskdir_state.py` |
+| `taskdir_state.py` | script | Memvonis keadaan tiap taskdir beserta satu rute berikutnya (pemulihan sesi); direktori berawalan titik (`.arsip/`) tidak dipindai | `skills/lead/scripts/taskdir_state.py` |
+| `archive_taskdir.py` | script | Memindahkan taskdir pilihan user (`TUNTAS`, `DITUTUP`, `RUSAK`, `AKAR`) ke `frontenddev/docs/.arsip/`, dicatat di `.arsip/arsip.log`; menolak taskdir yang masih berjalan (47) | `skills/lead/scripts/archive_taskdir.py` |
 | `journey.py` | script | Catatan keputusan antar sesi di `<taskdir>/JOURNEY.md` (`add`/`show`; plafon 280 karakter, 2 kalimat, 40 entri). Bukan sumber status; tidak dibaca gerbang mana pun (33) | `skills/_common/journey.py` |
 | `sync_payload.py` | script | Sinkron nataflow satu taskdir (isi disk) atau dokumen repo (isi `HEAD`); `--push` memanggil server sendiri lewat `nataflow_client.py` dan mencetak satu baris segmen (29), tanpa `--push` argumen tool per fase; ledger dibaca lewat `verify_chain_row`, tidak menulis berkas | `skills/_common/sync_payload.py` |
 | `nataflow_sync.py` | pustaka | Config `.claude/nataflow.json`, identitas repo, isi disk atau blob `HEAD`, dan diff manifest remote. Salinan identik di keempat plugin | `skills/_common/nataflow_sync.py` |
@@ -46,6 +47,7 @@
 | `validate_audit.py` | script | Validator berkas audit `frontenddev/reviews/` | `skills/review/scripts/validate_audit.py` |
 | `measure_structure.py` | script | Pengukur graf impor, siklus, penggabung, nama, duplikasi (blok, pasangan berkas, ekspresi keputusan), penjaga batas, dan profil basi. Menghasilkan kandidat, bukan temuan | `skills/arch-review/scripts/measure_structure.py` |
 | `migrate_profile.py` | script | Memindahkan profil frontend dari lokasi lama `.claude/profile/` | `skills/profile/scripts/migrate_profile.py` |
+| `prettier_ignore.py` | script | Menambah `/frontenddev/docs/` ke `.prettierignore` bila repo memakai Prettier (47) | `skills/profile/scripts/prettier_ignore.py` |
 | `docs_git.py` | script | Penanda ignore `frontenddev/docs/.gitignore`, status, dan migrasi sekali jalan dokumen taskdir yang masih ter-track. Salinan identik dengan `backend` | `skills/_common/docs_git.py` |
 | Stack adapter | referensi | `react-vite`, `react-native`, `sveltekit`, `svelte-vite`, `nextjs`, masing-masing dengan tujuh seksi tetap. Kontraknya di `_CONTRACT.md` | `skills/profile/stacks/*.md` |
 | Template prompt subagent | referensi | Prompt hidrasi yang dipakai tiap gate saat mendispatch subagent | `skills/<skill>/dispatcher/*.md` |
@@ -137,7 +139,7 @@ Alurnya, secara ringkas:
   - Lead tidak punya `check_preconditions.py`. Keadaan taskdir dibaca dari `taskdir_state.py`.
 - **Langkah**:
   1. **Sapuan lokasi fitur.** Permintaan yang hanya melanjutkan satu taskdir (sesudah serah terima) melewati fase ini dan Phase 3–7 (yang sejak 36 hidup di `lead/references/permintaan-baru.md` dan hanya dibaca untuk permintaan baru): `taskdir_state.py --taskdir` dan `journey.py show`, lalu rute Phase 2. Selain itu, cari nama path dari kata kunci, maksimal 3 pencarian (`Glob`/`Grep`, atau `git ls-files`/`git grep -n` lewat Bash bila kedua tool itu tidak ada di sesi), tanpa membaca isi berkas. `code-explorer` wajib didispatch kalau kerja melintasi layer, yang dicari adalah relasi, simbol tidak ditemukan, atau kuota habis.
-  2. **Pemulihan taskdir.** `taskdir_state.py` memvonis keadaan dan rute tiap taskdir (tabel di bawah). Kalau ada taskdir terbuka, user ditanya apakah melanjutkannya atau membuka yang baru.
+  2. **Pemulihan taskdir.** `taskdir_state.py` memvonis keadaan dan rute tiap taskdir (tabel di bawah). Kalau ada taskdir terbuka, user ditanya apakah melanjutkannya atau membuka yang baru. Dua pekerjaan rumah tangga juga di fase ini (47): *segel isi mundur* (`chain.py seal --answer`, satu pertanyaan untuk semua taskdir yang selesai tanpa segel) dan *arsip taskdir* (`archive_taskdir.py` atas taskdir pilihan user).
   3. **Lane.** Pilih satu dari `PROFILE`, `FULL_PIPELINE`, `FAST_FORWARD`, `REFACTOR_ARCH`, `HOTFIX_MINOR`, `EXPLORE_FACT`, `REVIEW_AUDIT`.
   4. **Sections.** Ditentukan dari tabel lane × sections. Pasangan yang sah: `HOTFIX_MINOR` ⇔ sections kosong, `FAST_FORWARD`/`REFACTOR_ARCH` ⇔ tepat `architecture`, `FULL_PIPELINE` memuat `flow` atau `ui`.
   5. **Slug dan taskdir.** Buat `frontenddev/docs/<YYMMDDhhmm>-<slug>/` beserta `.explore/`, lalu salin laporan explorer ke `.explore/gate-<slug>.md`. Slug unik per repo; slug kembar diberi sufiks `-2`.
@@ -177,6 +179,7 @@ Sebelum memvonis per taskdir, skrip keluar `FAIL` bila repo bukan git, atau `FAI
 | 2 | `AKAR` (taskdir kosong) | `frontend:task` |
 | 3 | `DITUTUP` (`status: ABANDONED`) | Tidak tampil di pemindaian |
 | 4 | `RUSAK` (status akar selain `ACTIVE`/`ABANDONED`, atau `## Riwayat Rantai` rusak) | Lapor ke user; `AskUserQuestion`: `chain.py abandon` lalu taskdir baru (abandon tetap jalan walau Riwayat rusak), atau user memulihkan `TASK.md` |
+| 4a | `TUNTAS` bersegel (kejadian `tuntas` terakhir tanpa `reopen` sesudahnya, 47) — dinilai sebelum `base_commit`, sidik akar, commit unit, dan kesegaran review | Selesai, apa pun commit yang mendarat sesudahnya. Permintaan baru membuka taskdir baru; hanya `chain.py reopen` yang membukanya lagi |
 | 5 | Akar belum terkunci (`base_commit` atau kejadian `akar` absen): `TUNTAS` bila ber-`REPORT.md` (warisan era git), `RUSAK` bila ber-centang atau ber-artefak (era git belum tuntas, hanya bisa `chain.py abandon`), selain itu `AKAR` | `AKAR`: lead menjalankan `chain.py root` (skrip menjalankan `validate_task.py` sendiri) |
 | 6 | `RUSAK` (`base_commit` bukan leluhur `HEAD`, atau lane/sections tidak sah atau berubah di luar akar/eskalasi — Riwayat di-replay sejak kejadian `akar`) | Sama dengan #4 |
 | 7 | `DRIFT` (sidik akar ≠ kejadian `akar`/`eskalasi`/`amandemen` terakhir: `TASK.md` disunting di luar `chain.py amend`) | Amandemen akar lewat lead (`chain.py amend`), atau kembalikan suntingan |
@@ -242,12 +245,12 @@ flowchart TD
   4. **Phase 2.** Pindai 18 titik arsitektur (`references/scan-guide.md`): manifest, perintah, tsconfig, lima layer kanonik, surface map, state, HTTP client, token visual, test, konvensi commit, invariant, dan drift.
   5. **Phase 3.** Wawancara pola yang terbelah tanpa mayoritas, konfirmasi titik 18, lalu vonis `[MASIH HIDUP]`/`[PUNAH]` untuk baris drift lama.
   6. **Phase 4.** Eksekusi baseline nyata `typecheck`, `lint`, `test`, `build`. Status yang dicatat: `OK`, `FAIL (n errors)`, `UNVERIFIED_ENV_NOT_READY`, atau `TIMEOUT / UNVERIFIED` (lebih dari 5 menit). Keputusan `typecheck-per-brief` juga dicatat di sini.
-  7. **Phase 5.** Pastikan baris berjangkar `/.frontenddev/` dan `frontenddev/docs/**/.explore/` berlaku di `.gitignore`, diputuskan dari exit code `git check-ignore`. Baris `.explore/` kini lapis cadangan, karena seluruh `frontenddev/docs/` sudah diabaikan penanda `docs_git.py`. Peringatkan user bila `frontenddev/reviews/` ikut di-ignore. Profile adalah pemilik tunggal baris itu.
+  7. **Phase 5.** Pastikan baris berjangkar `/.frontenddev/` dan `frontenddev/docs/**/.explore/` berlaku di `.gitignore`, diputuskan dari exit code `git check-ignore`. Baris `.explore/` kini lapis cadangan, karena seluruh `frontenddev/docs/` sudah diabaikan penanda `docs_git.py`. Peringatkan user bila `frontenddev/reviews/` ikut di-ignore. Profile adalah pemilik tunggal baris itu. Butir 5 (47): `prettier_ignore.py --write` menambah `/frontenddev/docs/` ke `.prettierignore` bila repo memakai Prettier.
   8. **Phase 6.** Tulis `index.json` + 9 berkas `.md`. Berkas yang datanya nihil tetap ditulis berisi `tidak terdeteksi`.
   9. **Phase 7.** Laporan penutupan: gap, drift, dan status baseline.
 - **Subagent yang didispatch**: tidak ada.
 - **Output / artefak**: `.claude/profile/frontenddev/` berisi `index.json`, `stack.md`, `structure.md`, `surface-map.md`, `invariants.md`, `commands.md`, `layer-adoption.md`, `visual.md`, `drift.md`, `manual-notes.md`. Laporan penutupnya `### FRONTEND PROFILE REPORT — …`.
-- **Gerbang & commit**: satu commit atomik yang ikut membawa `.gitignore` kalau Phase 5 menulis ke sana. Subjeknya `docs: init frontend profile`, `docs: refresh frontend profile`, `docs: migrate frontend profile`, atau `docs: patch frontend profile (drift +<n>)`.
+- **Gerbang & commit**: satu commit atomik yang ikut membawa `.gitignore` kalau Phase 5 menulis ke sana, dan `.prettierignore` kalau `prettier_ignore.py` memvonis `DITULIS`. Subjeknya `docs: init frontend profile`, `docs: refresh frontend profile`, `docs: migrate frontend profile`, atau `docs: patch frontend profile (drift +<n>)`.
 - **Lanjut ke**: `frontend:lead`, yang melanjutkan rute tertunda.
 
 ### `frontend:task`
@@ -509,10 +512,10 @@ flowchart TD
   1. Serap H1 `TASK.md`. Salin vonis tiap `SC-{n}` aktif dari `## Cakupan Success Criteria` `REVIEW.md`, catat temuan `PLANNED`/`DEFERRED`, dan ambil `## Triase` tiap laporan unit.
   2. Turunkan `## Perubahan` (1–7 butir) hanya dari berkas rantai (`chain.py files`), dikelompokkan per layar, unit, atau modul.
   3. Tulis `## Ringkasan` satu kalimat. `## Catatan` hanya berisi SC manual, temuan yang belum tuntas, dan penyimpangan triase. Hapus heading itu kalau ketiganya kosong.
-  4. Tulis `REPORT.md` dan jalankan `validate_report.py` (maksimal 2 putaran perbaikan). Tanpa commit.
+  4. Tulis `REPORT.md` dan jalankan `validate_report.py` (maksimal 2 putaran perbaikan). Tanpa commit. Lolos → `chain.py seal` mencatat kejadian `tuntas` (segel tuntas, 47), lalu sinkron nataflow.
 - **Subagent yang didispatch**: tidak ada.
 - **Output / artefak**: `REPORT.md`, penanda keadaan `TUNTAS`. Laporannya `### REPORT LOCKED — … · terbit · … · SC <n> terbukti / <n> manual / <n> belum`.
-- **Gerbang & commit**: tanpa commit. `REPORT.md` yang lolos `validate_report.py` menandai `TUNTAS` dan langsung dicerminkan ke nataflow oleh skill ini (Phase 4 butir 4). Yang tertulis tetapi gagal validator divonis `LAPORAN TERTUNDA` dan diselesaikan architect Phase 5 butir 4.
+- **Gerbang & commit**: tanpa commit. `REPORT.md` yang lolos `validate_report.py` menandai `TUNTAS`, disegel `chain.py seal` (Phase 4 butir 4), dan langsung dicerminkan ke nataflow oleh skill ini (butir 5). Yang tertulis tetapi gagal validator divonis `LAPORAN TERTUNDA` dan diselesaikan architect Phase 5 butir 4.
 - **Lanjut ke**: kembali ke `frontend:architect`, lalu `frontend:lead`. Keputusan push, PR, dan merge tetap milik user.
 
 ### `frontend:review`
@@ -700,7 +703,7 @@ stateDiagram-v2
     PENUTUP --> LAPORAN : REVIEW PASS atau WARNING
     LAPORAN --> LT : REPORT tertulis, gagal validator
     LT --> TUNTAS : architect menuntaskan REPORT
-    LAPORAN --> TUNTAS : REPORT lolos validator
+    LAPORAN --> TUNTAS : REPORT lolos validator, chain.py seal
     GATE --> DITUTUP : chain.py abandon
     TERHENTI --> DITUTUP : chain.py abandon
     TUNTAS --> [*]
@@ -718,6 +721,7 @@ stateDiagram-v2
 | `eskalasi` | `chain.py escalate` | `lane A → B`, `sections A → B`, `akar` (sidik akar baru); `alasan:` |
 | `amandemen` | `chain.py amend` | `akar` (sidik akar baru); `alasan:` |
 | `abandon` | `chain.py abandon` | `alasan:` |
+| `tuntas` | `chain.py seal` | `review` (verdict + `head` 7 karakter), `report` (sidik `REPORT.md`); `persetujuan:` hanya pada isi mundur (`--answer`) |
 
 Plafon (reopen 3 per hop dan 6 per taskdir, eskalasi 2, revisi 2), epoch ronde reviewer, urutan Check M `validate_briefs.py`, dan replay lane/sections dibaca dari kejadian ini.
 
@@ -768,7 +772,10 @@ Plafon (reopen 3 per hop dan 6 per taskdir, eskalasi 2, revisi 2), epoch ronde r
 | Akar `TASK.md` disunting di luar `chain.py amend`/`escalate` (sidik akar berubah) | check akar tiap gate, `taskdir_state.py` `DRIFT`, mutasi `chain.py` | `chain.py amend --reason` atas persetujuan user, atau kembalikan suntingannya |
 | `## Riwayat Rantai` rusak (baris tak terurai, nomor loncat, field ganda) atau `base_commit` bukan leluhur `HEAD` | semua gerbang, `taskdir_state.py` `RUSAK` | `chain.py abandon` (tetap jalan walau Riwayat rusak) lalu taskdir baru, atau user memulihkan `TASK.md`. Dilarang menambal Riwayat dengan tangan |
 | Draft tertunda dari sesi lalu (dokumen `DRAFT` di disk belum tercatat `chain.py draft`) | prasyarat gate (`WARN`) | Catat lewat `chain.py draft` kalau sah. Untuk contract dan plan, hanya kalau `review_round.py status --ready` |
-| Taskdir `RUSAK` | `taskdir_state.py` | Lapor ke user. Berakar → `chain.py abandon` lalu taskdir baru, atau user memulihkan `TASK.md`; tak berakar → direktori dipindah/dihapus user. Dilarang menambal akar atau ledger dengan tangan |
+| Taskdir `RUSAK` | `taskdir_state.py` | Lapor ke user. Berakar → `chain.py abandon` lalu taskdir baru, atau user memulihkan `TASK.md`; tak berakar, atau tidak akan dipulihkan → `archive_taskdir.py` atas pilihan user (pindah ke `frontenddev/docs/.arsip/`). Dilarang menambal akar atau ledger dengan tangan |
+| Rantai selesai kembali `PENUTUP` karena commit di luar rantai mendarat sesudah review (taskdir yang selesai sebelum segel tuntas ada) | `taskdir_state.py` (rute `chain.py seal --answer`) | lead Phase 2 *Segel isi mundur*: satu `AskUserQuestion` untuk semua taskdir seperti itu, lalu `chain.py seal --answer`. Skrip menolak bila ada commit rantai `(<slug>)` pembawa kode sesudah `head` review — itu review ulang |
+| `lint` penutup merah oleh dokumen taskdir (Prettier tidak membaca `frontenddev/docs/.gitignore`) | prasyarat `task` check 10 `WARN` | `frontend:profile` (REFRESH) menjalankan `prettier_ignore.py --write` dan meng-commit `.prettierignore` bersama profil |
+| Sinkron `GAGAL: upsert_document: invalid input data` | `sync_payload.py` (menambahkan petunjuk tipe dokumen) | Server nataflow belum mendaftarkan tipe dokumen itu di `document_type` (mis. `adhoc.review`). Daftarkan di server, lalu sinkron ulang; mengulang tanpa itu tidak menolong |
 | `DRIFT` (dokumen tersetujui atau `SC` diubah) | `chain.py verify`, prasyarat hilir | `chain.py reopen --row <ROW>`, atau pulihkan isi yang disetujui |
 | Validator FAIL (`validate_doc`, `validate_briefs`, `validate_task`, `validate_report`) | skrip | Perbaiki dokumen lalu ulangi. Tidak ada `draft` atau approval sebelum PASS |
 | Revisi user melewati 2 | `chain.py revisions` | Gate berhenti, lalu lead Phase 8: `AskUserQuestion` taskdir baru (`abandon` yang lama) atau hentikan |

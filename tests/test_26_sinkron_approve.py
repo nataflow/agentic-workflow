@@ -53,7 +53,9 @@ FE_CASES = [
     ("contract", "### Phase 6 — Catat Draft & Approval User", "chain.py approve --taskdir", "\n4. ", "CONTRACT"),
     ("plan", "### Phase 5 — Approval User", "chain.py approve --taskdir", "\n4. ", "BRIEF"),
     ("architect", "### Phase 4 — Verifikasi Penutup", "validate_review.py --taskdir", None, "REVIEW"),
-    ("report", "### Phase 4 — Penulisan, Validasi", "validate_report.py --taskdir", "\n5. ", "REPORT"),
+    # Sejak 47 V3 butir 4 adalah segel tuntas (`chain.py seal`); sinkron pindah ke butir 5 supaya `TASK.md` bersegel
+    # yang tercermin.
+    ("report", "### Phase 4 — Penulisan, Validasi", "validate_report.py --taskdir", "\n6. ", "REPORT"),
 ]
 
 

@@ -13,6 +13,9 @@ Urutan vonis (yang pertama cocok menang) — sama persis dengan `classify()`:
 2. `AKAR`       — taskdir kosong → `frontend:task`.
 3. `DITUTUP`    — `TASK.md` `status: ABANDONED` (`chain.py abandon`).
 4. `RUSAK`      — `status` selain `ACTIVE`/`ABANDONED` (12 J50), atau `## Riwayat Rantai` rusak.
+4a. `TUNTAS`    — bersegel tuntas (47 V3): kejadian `tuntas` terakhir tanpa `reopen` sesudahnya (`chain.py seal`).
+                  Dinilai sebelum `base_commit`, sidik akar, dan kesegaran review: rantai yang sudah dilaporkan tidak
+                  terbuka lagi oleh commit, rebase, atau formatter yang datang kemudian.
 5. Akar belum terkunci (`base_commit` atau kejadian `akar` absen, Langkah 24):
    - `TUNTAS`   — ber-`REPORT.md`: taskdir warisan era git yang sudah selesai;
    - `RUSAK`    — ber-centang ledger atau ber-artefak rantai: taskdir era git yang belum tuntas,
@@ -37,13 +40,18 @@ Urutan vonis (yang pertama cocok menang) — sama persis dengan `classify()`:
                   (`DAG`, 12 J58) → `chain.py reopen --row BRIEF` → `plan` APPEND.
 12. `EKSEKUSI`  — brief `READY` dapat berangkat (`runnable_briefs`) → `frontend:architect`.
 13. `PENUTUP`   — seluruh brief tertutup, `REVIEW.md` absen, basi, atau ber-verdict di luar
-                  `PASS`/`WARNING`/`BLOCKED` (12 J53) → `architect` Phase 4.
+                  `PASS`/`WARNING`/`BLOCKED` (12 J53) → `architect` Phase 4. Review `PASS`/`WARNING` ber-`REPORT.md`
+                  yang basi **tanpa** commit rantai sesudahnya (47 V4) → rute `chain.py seal --answer` (isi mundur
+                  atas keputusan user): yang dinilai tidak berubah, hanya segelnya yang belum ada.
 14. `TEMUAN`    — `REVIEW.md` `BLOCKED` → reopen BRIEF → `plan` APPEND brief perbaikan di
                   taskdir yang sama → review ulang.
 15. `LAPORAN`   — `REVIEW.md` `PASS`/`WARNING`, `REPORT.md` absen → `architect` Phase 5.
 16. `LAPORAN TERTUNDA` — `REPORT.md` tertulis tetapi tidak lolos `validate_report.py` (penulisan
                   terputus) → `architect` Phase 5 butir 4.
 17. `TUNTAS`    — `REPORT.md` ada dan lolos `validate_report.py`.
+
+Direktori berawalan titik di bawah `frontenddev/docs/` (mis. `.arsip/`, tujuan `archive_taskdir.py`, 47 V5) tidak
+dipindai.
 
 `RUSAK` membawa jalan keluar per jenis di `next` (12 J58): akar ber-`TASK.md` → `chain.py abandon`
 lalu taskdir baru (atau user memulihkan `TASK.md`); nama di luar pola atau tanpa `TASK.md` — `chain.py`
@@ -80,10 +88,12 @@ from precondition_lib import (  # noqa: E402
     git_ok,
     is_git_repo,
     last_root_seal,
+    late_chain_commits,
     normalize_taskdir,
     review_is_fresh,
     root_sidik,
     runnable_briefs,
+    sealed_event,
     lane_sections_problem,
     read_chain,
     read_status,
@@ -185,6 +195,11 @@ def classify(root: Path, rel: str) -> Dict[str, str]:
         return out
     lane, sections = task_lane_sections(task)
     out["lane"] = lane or "-"
+    seal = sealed_event(events)
+    if seal and events[0]["kind"] == "akar":
+        out.update(state="TUNTAS", next="taskdir baru untuk permintaan baru",
+                   detail=f"disegel tuntas (Riwayat #{seal['n']})")
+        return out
     text = task.read_text(encoding="utf-8")
     entries = read_chain(text)
     base, problem = task_base_commit(root, rel)
@@ -268,6 +283,12 @@ def classify(root: Path, rel: str) -> Dict[str, str]:
         return out
     review = taskdir / "REVIEW.md"
     if not review.is_file() or not review_is_fresh(root, rel):
+        if (review.is_file() and read_status(review, "verdict") in ("PASS", "WARNING")
+                and (taskdir / "REPORT.md").is_file() and late_chain_commits(root, rel) == []):
+            out.update(state="PENUTUP", next="`AskUserQuestion`: `chain.py seal --answer <jawaban>` (segel isi mundur), "
+                                             "atau frontend:architect (Phase 4, review ulang)",
+                       detail="REPORT.md ada dan review basi hanya oleh commit di luar rantai — selesai tanpa segel")
+            return out
         out.update(state="PENUTUP", next="frontend:architect (Phase 4)", detail="seluruh brief tertutup")
         return out
     verdict = read_status(review, "verdict")
@@ -318,7 +339,8 @@ def main() -> None:
         base = root / DOCS
         # Nama di luar pola tetap dilaporkan (RUSAK) bila berisi berkas, bukan diabaikan diam-diam.
         rels = [f"{DOCS}/{p.name}" for p in sorted(base.iterdir())
-                if p.is_dir() and (TASKDIR_NAME.match(p.name) or any(p.glob("*.md")))] if base.is_dir() else []
+                if p.is_dir() and not p.name.startswith(".")
+                and (TASKDIR_NAME.match(p.name) or any(p.glob("*.md")))] if base.is_dir() else []
     rows = [classify(root, r) for r in rels]
     if not args.all and not args.taskdir:
         rows = [r for r in rows if r["state"] not in ("TUNTAS", "DITUTUP")]

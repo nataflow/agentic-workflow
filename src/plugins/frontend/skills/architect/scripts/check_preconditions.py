@@ -57,6 +57,8 @@ from precondition_lib import (  # noqa: E402
     report_json,
     review_is_fresh,
     runnable_briefs,
+    sealed_event,
+    task_history,
     task_root_sha,
     taskdir_slug,
     typecheck_per_brief,
@@ -212,6 +214,13 @@ class PreconditionChecker:
         if bad:
             self._add(4, name, "FAIL", "status di luar READY/DONE/BLOCKED: " + ", ".join(bad),
                       "Hentikan dan laporkan nilai terbaca beserta path-nya; dilarang menebak.")
+            return
+        seal = sealed_event(task_history(self.root, self.taskdir_rel)[0])
+        if seal:
+            # Segel tuntas (47 V3) dibaca lebih dulu daripada commit unit dan kesegaran review — sama dengan
+            # `taskdir_state.py`: rantai yang sudah dilaporkan tidak terbuka lagi oleh commit yang datang kemudian.
+            self.phase = "TUNTAS"
+            self._add(4, name, "PASS", f"rantai disegel tuntas (Riwayat #{seal['n']})")
             return
         unlanded = [nn for nn, st in states.items()
                     if st == "DONE" and not done_landed(self.root, f"{self.taskdir_rel}/{briefs[nn].name}")]

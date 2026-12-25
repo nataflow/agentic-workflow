@@ -34,6 +34,8 @@ from precondition_lib import (  # noqa: E402
     lane_sections_problem,
     normalize_taskdir,
     parse_sections,
+    prettier_docs_problem,
+    PRETTIER_DOCS_LINE,
     read_status,
     report_json,
     taskdir_slug,
@@ -103,11 +105,19 @@ class PreconditionChecker:
                       "Jalankan di root repo git yang sah (lihat check 7).")
             return
         summary = f"`{prefix}/docs/` diabaikan git" + (" (penanda `.gitignore` baru ditulis)" if written else "")
+        warnings, actions = [], []
         if not (self.root / docs_git.NATAFLOW_CONFIG).is_file():      # 24 K2: tanpa cermin, disk satu-satunya salinan
-            self._add(10, name, "WARN", f"{summary}; `{docs_git.NATAFLOW_CONFIG}` tidak ada — dokumen taskdir hanya "
-                                         "tersimpan di disk ini",
-                      "Sebut ke user sekali: tanpa sinkron nataflow, dokumen taskdir tidak punya salinan di luar "
-                      "mesin ini. Lanjutkan.")
+            warnings.append(f"`{docs_git.NATAFLOW_CONFIG}` tidak ada — dokumen taskdir hanya tersimpan di disk ini")
+            actions.append("Sebut ke user sekali: tanpa sinkron nataflow, dokumen taskdir tidak punya salinan di luar "
+                           "mesin ini. Lanjutkan.")
+        prettier = prettier_docs_problem(self.root)                   # 47 V6: penanda ignore git tidak dibaca Prettier
+        if prettier:
+            warnings.append(prettier)
+            actions.append(f"Sebut ke user sekali: `lint` penutup dapat merah oleh dokumen taskdir. Baris "
+                           f"`{PRETTIER_DOCS_LINE}` ditulis `frontend:profile` (REFRESH) atau user sendiri; gate ini "
+                           "tidak menyunting berkas repo. Lanjutkan.")
+        if warnings:
+            self._add(10, name, "WARN", "; ".join([summary] + warnings), " ".join(actions))
             return
         self._add(10, name, "PASS", summary)
 
@@ -134,9 +144,11 @@ class PreconditionChecker:
         slug = taskdir_slug(self.taskdir_rel)
         own = Path(self.taskdir_rel).name
         docs = self.root / DOCS
-        clash = sorted(p.name for p in docs.iterdir()
-                       if p.is_dir() and p.name != own and (m := TASKDIR_NAME.match(p.name))
-                       and m.group("slug") == slug) if docs.is_dir() else []
+        # Taskdir yang diarsipkan (`.arsip/`, 47 V5) tetap memegang slug-nya: commit rantainya masih di riwayat.
+        clash = sorted(f"{home.name}/{p.name}" if home != docs else p.name
+                       for home in (docs, docs / ".arsip") if home.is_dir() for p in home.iterdir()
+                       if p.is_dir() and (home != docs or p.name != own) and (m := TASKDIR_NAME.match(p.name))
+                       and m.group("slug") == slug)
         if clash:
             self._add(9, name, "FAIL", f"slug `{slug}` sudah dipakai {', '.join(f'`{c}`' for c in clash)}",
                       f"Commit rantai dikenali dari `({slug})`; slug kembar mencampur berkas rantai. Kembali ke "

@@ -398,6 +398,23 @@ def run_repo_docs(args, root: Path, config: Dict[str, Any]) -> int:
     return 0
 
 
+INVALID_INPUT = "invalid input data"
+
+
+def explain_invalid(result: Dict[str, Any], types: List[str]) -> Dict[str, Any]:
+    """Galat `invalid input data` diberi sebab yang paling mungkin (47 V9).
+
+    Panjang `key` serta format `type` sudah diperiksa sebelum dikirim (`check_documents`), dan metadata selalu objek
+    JSON. Yang tersisa di sisi server: tipe dokumen yang belum terdaftar di tabel `document_type` ditolak dengan
+    pesan yang sama — mis. `adhoc.review` pada server yang belum pernah menerima audit frontend.
+    """
+    if result.get("status") == "FAIL" and any(INVALID_INPUT in str(p) for p in result.get("problems", [])):
+        hint = ("kemungkinan tipe dokumen belum terdaftar di server nataflow (`document_type`): "
+                + ", ".join(f"`{t}`" for t in types) + " — daftarkan tipenya di server, lalu ulangi sinkron")
+        return dict(result, problems=list(result["problems"]) + [hint])
+    return result
+
+
 def push(args, root: Path, config: Dict[str, Any]) -> Dict[str, Any]:
     """`--push`: seluruh fase dijalankan skrip ini sendiri terhadap server (29 S3)."""
     if args.taskdir:
@@ -407,11 +424,13 @@ def push(args, root: Path, config: Dict[str, Any]) -> Dict[str, Any]:
         payload, siblings, problems = plan["phase1"]()
         if problems:
             return ns.push_fail(problems)
-        return ns.run_push(root, config, lambda s: ns.push_workdir(s, payload, plan["diff"], siblings))
+        result = ns.run_push(root, config, lambda s: ns.push_workdir(s, payload, plan["diff"], siblings))
+        return explain_invalid(result, sorted(set(FIXED_TYPES.values()) | {"brief", "unit.report"}))
     plan, problems = repo_docs_plan(args, root, config)
     if problems:
         return ns.push_fail(problems)
-    return ns.run_push(root, config, lambda s: ns.push_repo_docs(s, plan["payload"], plan["diff"]))
+    result = ns.run_push(root, config, lambda s: ns.push_repo_docs(s, plan["payload"], plan["diff"]))
+    return explain_invalid(result, [REPO_DOCS[args.repo_docs][1]])
 
 
 def main() -> int:

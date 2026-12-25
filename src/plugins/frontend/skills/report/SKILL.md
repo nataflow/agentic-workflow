@@ -1,6 +1,6 @@
 ---
 name: report
-description: Dipanggil frontend:architect Phase 5 sesudah REVIEW.md penutup lolos validate_review.py dengan verdict PASS atau WARNING dan seluruh brief tertutup - perumusan REPORT.md dari berkas rantai sejak akar dan vonis Success Criteria REVIEW.md, lolos validate_report.py sebagai penanda tuntas taskdir tanpa commit
+description: Dipanggil frontend:architect Phase 5 sesudah REVIEW.md penutup lolos validate_review.py dengan verdict PASS atau WARNING dan seluruh brief tertutup - perumusan REPORT.md dari berkas rantai sejak akar dan vonis Success Criteria REVIEW.md, lolos validate_report.py lalu disegel tuntas di Riwayat Rantai, tanpa commit
 user-invocable: false
 ---
 
@@ -50,8 +50,9 @@ user-invocable: false
 1. Tulis `{taskdir}/REPORT.md` mengikuti `templates/report-template.md` bagian 1.
 2. Jalankan `python3 ${CLAUDE_PLUGIN_ROOT}/skills/report/scripts/validate_report.py --taskdir <taskdir>`; `FAIL` → perbaiki berkasnya lalu ulangi, maksimal 2 putaran perbaikan; masih `FAIL` → hentikan, sajikan butir gagal di Output, dan serahkan ke user.
 3. Validator `PASS` = laporan terbit. Dilarang men-stage atau meng-commit `{taskdir}/REPORT.md`.
-4. Laporan terbit → jalankan prosedur `lead/references/nataflow-sync.md` (`--taskdir <taskdir>`) di main loop; segmennya masuk baris penutup, dan `nataflow GAGAL` tidak membatalkan laporan.
-5. Kembalikan kendali ke `frontend:architect`.
+4. **Segel tuntas**: jalankan `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_common/chain.py seal --taskdir <taskdir>`. Skrip mencatat kejadian `tuntas` di `## Riwayat Rantai`; sejak itu taskdir tetap `TUNTAS` apa pun commit yang mendarat sesudahnya, dan hanya `chain.py reopen` (keputusan user, lewat `frontend:lead`) yang membukanya. `FAIL` → sebut sebabnya di Output; laporan tetap terbit, dan segel diulang lewat `frontend:lead`.
+5. Laporan terbit → jalankan prosedur `lead/references/nataflow-sync.md` (`--taskdir <taskdir>`) di main loop; segmennya masuk baris penutup, dan `nataflow GAGAL` tidak membatalkan laporan.
+6. Kembalikan kendali ke `frontend:architect`.
 
 ## Guardrails
 
@@ -64,7 +65,7 @@ user-invocable: false
 
 ## Output [REQUIRED]
 
-Validasi `PASS` → tutup satu baris: `### REPORT LOCKED — <taskdir>/REPORT.md · terbit · <n> butir dari <n> berkas · SC <n> terbukti / <n> manual / <n> belum · nataflow <segmen>`. Validasi tetap `FAIL` → sajikan:
+Validasi `PASS` → tutup satu baris: `### REPORT LOCKED — <taskdir>/REPORT.md · terbit · segel <Riwayat #n | GAGAL: sebab> · <n> butir dari <n> berkas · SC <n> terbukti / <n> manual / <n> belum · nataflow <segmen>`. Validasi tetap `FAIL` → sajikan:
 
 ```markdown
 ### REPORT LOCKED — GAGAL

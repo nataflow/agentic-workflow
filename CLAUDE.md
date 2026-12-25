@@ -109,7 +109,7 @@ skeletons), `dispatcher/` (prompts used to dispatch subagents), `scripts/`, and 
   CONTRACT → briefs → architect → review → report, under `frontenddev/docs/<taskdir>/` (gitignored, never
   committed). Progress is an approval **ledger** managed by `_common/chain.py`, which also writes the
   numbered `## Riwayat Rantai` event log at the end of `TASK.md` (`akar`, `draft`, `approve`, `reopen`,
-  `eskalasi`, `amandemen`, `abandon`) that replaces doc commits: approval stamps, caps, review epochs, and lane
+  `eskalasi`, `amandemen`, `abandon`, `tuntas`) that replaces doc commits: approval stamps, caps, review epochs, and lane
   replay are read from it, and a malformed log fails every gate closed. `chain.py root` locks the root
   (`base_commit` + root sidik), `draft` records presented content, `amend` re-seals a root amendment; no
   subcommand runs git commit. Reviewer rounds are tracked by `_common/review_round.py` with a "sidik"
@@ -130,6 +130,13 @@ skeletons), `dispatcher/` (prompts used to dispatch subagents), `scripts/`, and 
   reporting. Its standard (three scales `small`/`medium`/`large`, module boundaries, English identifiers with DTO fields, UI
   text, and local terms exempt) lives only in `contract/references/layer-patterns.md` sections 4–5, shared with `contract`;
   the repo profile always wins. Same `REVIEW_AUDIT` lane, same `frontenddev/reviews/` + `validate_audit.py`.
+  Step 47 (field review 2026-12-25): a finished chain is **sealed** — `chain.py seal` writes a `tuntas` event after
+  `REPORT.md` passes its validator, `sealed_event` is read before unit commits, root sidik, and review freshness
+  (`taskdir_state.py`, `architect` check 4), every other mutation is refused while the seal holds, and only `reopen`
+  lifts it; `seal --answer` backfills chains whose review went stale from commits outside the chain. `lead/scripts/
+  archive_taskdir.py` moves user-chosen taskdirs to `frontenddev/docs/.arsip/` (dot directories are never scanned),
+  `profile/scripts/prettier_ignore.py` adds `/frontenddev/docs/` to `.prettierignore`, and `git grep` stays denied for
+  the reviewer (12 J1) with a deny message that names the `Grep` tool.
   Step 46: boundary guards are read from lint config as well as `package.json`, two-file duplicates and repeated ternary
   rules are candidates, `PROFIL BASI` flags a profile that lags the code (warning, never a FAIL), and one rule sweep
   outside the script's list is mandatory.

@@ -23,7 +23,7 @@ spesifik-stack hidup di satu adapter `skills/profile/stacks/<stack-id>.md` yang 
 | `frontend:contract` | Gate Contract (+ `contract-reviewer`) | `CONTRACT.md` | `chain.py approve --row CONTRACT` |
 | `frontend:plan` | Gate Breakdown (+ `doc-reviewer`) | `brief-<NN>-<unit>.md`, `REVIEW-PLAN.md` | `chain.py approve --row BRIEF` |
 | `frontend:architect` | eksekusi sekuensial, verifikasi penutup, review tunggal | status brief, `REVIEW.md` (ditulis `code-reviewer`) | commit kode unit; `validate_review.py` |
-| `frontend:report` | laporan penutup | `REPORT.md` | `validate_report.py` — penanda tuntas |
+| `frontend:report` | laporan penutup | `REPORT.md` | `validate_report.py`, lalu `chain.py seal` — segel tuntas |
 | `frontend:review` | review ad-hoc di luar rantai aktif | chat, atau `frontenddev/reviews/<berkas>.md` | commit bila `--write` |
 | `frontend:arch-review` | audit struktur seluruh repo: batas modul, skala, penamaan, SRP/DIP, KISS/DRY | chat, atau `frontenddev/reviews/<berkas>.md` | commit bila diterbitkan (`write: true` atau pilihan user) |
 | `frontend:ticket` | tiket teknis cepat berbukti `path:baris` untuk dikerjakan nanti, di luar gate | `frontenddev/tickets/<YYMMDDhhmm>-<slug>/TICKET.md`, lokal tanpa commit | `ticket.py approve` |
@@ -117,7 +117,7 @@ persetujuan user (`review_round.py open --tambahan`), ditawarkan gate pemiliknya
 
 `skills/_common/chain.py` adalah **satu-satunya penulis** ledger, `## Riwayat Rantai`, `base_commit`, status
 `APPROVED`, `lane`, dan `sections`. Riwayat adalah seksi terakhir `TASK.md`: satu baris bernomor per kejadian
-(`akar`, `draft`, `approve`, `reopen`, `eskalasi`, `amandemen`, `abandon`), pengganti subjek dan badan commit
+(`akar`, `draft`, `approve`, `reopen`, `eskalasi`, `amandemen`, `abandon`, `tuntas`), pengganti subjek dan badan commit
 dokumen sejak dokumen taskdir lepas dari git (Langkah 24). Plafon, epoch ronde, dan materai approve dibaca
 darinya; Riwayat yang tak terurai atau bernomor loncat membuat semua gerbang `FAIL`.
 
@@ -131,6 +131,7 @@ darinya; Riwayat yang tak terurai atau bernomor loncat membuat semua gerbang `FA
 | `reopen --row R --reason` | `lead` | akar `ACTIVE` dan utuh; kaskade: R dan seluruh hop tercentang di bawahnya jadi `[~]`, dokumen FLOW/UI/CONTRACT-nya kembali `DRAFT`; seluruh kaskade divalidasi sebelum ada yang ditulis; kejadian `reopen` mencatat status dan sidik tiap brief saat itu; plafon 3 per hop (dihitung saat hop itu target), 6 per taskdir |
 | `escalate --lane L --sections S` | `lead` | akar `ACTIVE`; lane hanya naik, sections hanya bertambah, hop tercentang di bawah hop baru wajib di-`reopen` dulu; plafon 2 |
 | `abandon --reason` | `lead` | `TASK.md` `status: ABANDONED` atas keputusan user; taskdir keluar dari pemindaian (`DITUTUP`) |
+| `seal [--answer]` | `report`, `architect`, `lead` | segel tuntas: kejadian `tuntas` sesudah `REPORT.md` lolos validator. Taskdir bersegel tetap `TUNTAS` apa pun commit sesudahnya dan menolak `draft`/`approve`/`amend`/`escalate`; hanya `reopen` yang membukanya. `--answer` = isi mundur atas keputusan user bagi taskdir yang review-nya basi oleh commit di luar rantai |
 | `files` | `code-reviewer`, `report` | berkas rantai: commit kode bersubjek `<type>(<slug>):` sejak `base_commit` |
 | `revisions --row R` | gate pemilik hop | plafon 2 revisi berturut sejak kejadian `draft` **pertama** sesudah reopen/approve — `draft` berikutnya dihitung revisi, amandemen akar tidak me-reset |
 | `verify` / `status` | siapa pun | tiap `[x]` berjangkar pada **kejadian `approve`** hop itu di Riwayat (terbaru sesudah reopen terakhirnya): sidik ledger = `sidik` kejadian; `review` PASS atas konten yang sama untuk hop yang direview; dokumen `APPROVED`; **konten identik dengan sidik itu kecuali baris `status:`**; brief per berkas dengan transisi status yang sah; `SC-{n}` akar tidak berubah sejak approval. Centang tanpa kejadian `approve` → FAIL dengan remedi reopen + approve ulang; validator tidak dijalankan ulang atas approval lama |
@@ -143,7 +144,11 @@ approval tanpa jawaban (atau dengan jawaban bernewline yang dapat menyisipkan ke
 jawabannya dimateraikan di kejadian `approve`. Batas kedua: model di runtime yang sama dapat menulis ulang
 Riwayat itu sendiri — yang dijamin, suntingan dokumen yang tidak lewat skrip terdeteksi sebagai drift.
 Rantai yang sudah `TUNTAS` dinilai sebelum ledger, jadi squash-merge sesudah laporan tidak mengubahnya
-menjadi `PENUTUP`.
+menjadi `PENUTUP`. Sejak 0.27.0 ketuntasan itu disegel: `frontend:report` menjalankan `chain.py seal` begitu
+`REPORT.md` terbit, dan segelnya dibaca lebih dulu daripada commit unit, sidik akar, dan kesegaran review. Tanpa
+segel, commit apa pun di luar `frontenddev/` dan `.claude/` sesudah review (mis. `README.md`) membuat rantai selesai
+kembali `PENUTUP`; taskdir lama seperti itu disegel isi mundur lewat `frontend:lead` (`chain.py seal --answer`),
+yang ditolak skrip bila ada commit rantai `(<slug>)` sesudah review.
 
 ## Mechanical Enforcement
 
@@ -177,8 +182,15 @@ Dan dua penjaga keadaan:
   taskdir era git tanpa `base_commit` divonis `TUNTAS` bila ber-`REPORT.md`, selain itu `RUSAK`; repo yang
   masih men-track `frontenddev/docs/` keluar `FAIL` dengan rute `MIGRASI`;
   `TERHENTI` juga mencakup rantai buntu (`DAG`: brief `READY` ada, tak satu pun dapat berangkat); `RUSAK`
-  membawa jalan keluarnya (`abandon` lalu taskdir baru, atau direktori dipindah bila tak berakar); status akar
+  membawa jalan keluarnya (`abandon` lalu taskdir baru, atau arsip bila tak berakar); status akar
   selain `ACTIVE`/`ABANDONED` juga `RUSAK`.
+- `lead/scripts/archive_taskdir.py` — memindahkan taskdir pilihan user (`TUNTAS`, `DITUTUP`, `RUSAK`, `AKAR`) ke
+  `frontenddev/docs/.arsip/` dan mencatatnya di `.arsip/arsip.log`; taskdir yang masih berjalan ditolak, dan
+  `taskdir_state.py` tidak memindai direktori berawalan titik. Slug taskdir terarsip tetap terpakai (prasyarat
+  `task` check 9), karena commit rantainya masih di riwayat.
+- `profile/scripts/prettier_ignore.py` — menambah `/frontenddev/docs/` ke `.prettierignore` bila repo memakai
+  Prettier (penanda `frontenddev/docs/.gitignore` tidak dibaca Prettier), di-commit bersama profil. Prasyarat `task`
+  check 10 memberi `WARN` selama baris itu belum ada.
 
 Pasangan `(lane, sections)` ditegakkan di setiap gate: `HOTFIX_MINOR` ⇔ sections kosong;
 `FAST_FORWARD`/`REFACTOR_ARCH` ⇔ tepat `architecture`; `FULL_PIPELINE` memuat `flow` atau `ui`.
@@ -356,7 +368,7 @@ tidak tersentuh. Kegagalannya tidak menahan gate maupun eksekusi.
 - **Kapan** (main loop saja, langsung saat dokumen disetujui atau tuntas — bukan di akhir rantai): `task` sesudah
   `chain.py root`, tiap gate (FLOW, UI, CONTRACT, BRIEF) sesudah `chain.py approve`, `architect` sesudah
   `REVIEW.md` lolos validator (atau sebelum baris penutup bila rantai berhenti sebelum review), `report` sesudah
-  laporan terbit, `lead` sesudah `reopen`/`escalate`/`abandon`/`amend`, serta `review`/`profile` sesudah commit.
+  laporan terbit dan tersegel, `lead` sesudah `reopen`/`escalate`/`abandon`/`amend`/`seal --answer`, serta `review`/`profile` sesudah commit.
   Prosedurnya di `skills/lead/references/nataflow-sync.md`.
 - **Status**: workdir dari `taskdir_state.py` (`TUNTAS` → `done`, `DITUTUP` → `abandoned`, `TERHENTI`/`TEMUAN` →
   `blocked`). Task naik ke `in_progress` sejak workdir terbit (`chain.py root`); task milik taskdir ini menjadi

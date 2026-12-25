@@ -56,6 +56,9 @@ READ_ONLY_GIT = {"status", "diff", "log", "show", "rev-parse", "ls-files", "merg
 GIT_GLOBAL_OK = {"--no-pager"}
 BAD_FLAGS = {"--output", "--ext-diff", "--open-files-in-pager", "-O"}   # `-O` tetap ditolak (12 J8)
 CHAIN_PY = Path(__file__).resolve().parents[1] / "skills" / "_common" / "chain.py"
+# Padanan tool untuk perintah baca yang paling sering dicoba reviewer (47 V7): penolakan menunjuk jalannya.
+TOOL_HINT = {"grep": "Grep", "rg": "Grep", "egrep": "Grep", "fgrep": "Grep", "find": "Glob",
+             "cat": "Read", "head": "Read", "tail": "Read", "sed": "Read", "awk": "Read", "wc": "Read"}
 TASKDIR = r"frontenddev/docs/\d{10}-[a-z0-9-]+"
 WRITE_OK = re.compile(rf"^{TASKDIR}/REVIEW\.md$")
 EDIT_OK = re.compile(rf"^({TASKDIR}/REVIEW\.md|frontenddev/reviews/[^/]+\.md)$")
@@ -150,6 +153,9 @@ def decide_bash(cmd: str, cwd: Path) -> str:
                 return "opsi global git (`-c`, `-C`, `--config-env`, …) dilarang; hanya `--no-pager`"
             i += 1
         sub, args = (tok[i], tok[i + 1:]) if i < len(tok) else ("", [])
+        if sub == "grep":
+            return ("`git grep` ditolak (`-O` menjalankan pager lewat shell, 12 J1) — pakai tool `Grep`; "
+                    "riwayat dicari lewat `git log -S`/`-G`")
         if sub not in READ_ONLY_GIT:
             return f"`git {sub}` bukan subperintah baca — reviewer read-only atas repo"
         if sub == "symbolic-ref" and not symbolic_ref_readonly(args):
@@ -161,7 +167,8 @@ def decide_bash(cmd: str, cwd: Path) -> str:
     if tok[0] in ("python3", "python") and len(tok) > 2 and tok[2] == "files" \
             and (cwd / tok[1]).resolve() == CHAIN_PY:  # path plugin ini, bukan akhiran (12 J7)
         return ""
-    return f"perintah di luar allowlist {REVIEWER}: `{cmd[:80]}`"
+    hint = TOOL_HINT.get(tok[0], "")
+    return f"perintah di luar allowlist {REVIEWER}: `{cmd[:80]}`" + (f" — pakai tool `{hint}`" if hint else "")
 
 
 def decide_file(tool: str, file_path: str, root: Path, cwd: Path) -> str:

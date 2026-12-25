@@ -1060,6 +1060,9 @@ skenario langkah alasan keputusan platform rute entitas
 """.split())
 
 
+_IDENT_TAIL = re.compile(r"[A-Za-z0-9_$]")
+
+
 def _is_slot(content: str) -> bool:
     """Isi `<...>` di prosa: kosakata slot template, atau frasa multi-kata tanpa sintaks tipe."""
     content = content.strip()
@@ -1074,14 +1077,20 @@ def find_placeholders(line: str) -> List[str]:
     """Token placeholder yang tersisa di satu baris (kosong bila bersih) — satu aturan tiga validator.
 
     Di dalam inline code hanya slot berkosakata (`` `src/features/<slug>/api.ts` ``) yang
-    ditolak; backtick lazim membungkus JSX dan generik (`` `<Nama Komponen>` `` lolos).
+    ditolak; backtick lazim membungkus JSX dan generik (`` `<Nama Komponen>` `` lolos), dan
+    slot yang menempel di belakang identifier (`` `create<Entitas>FilterSource` ``) adalah pola nama.
     Di prosa: `TBD`/`TODO`/`FIXME`/`diisi nanti`, dan `<...>` yang `_is_slot`. Tag JSX
     (`<OrderRow>`, `<Skeleton />`), generik TS (`Record<string, string>`), dan operator
     perbandingan bukan placeholder.
     """
     hits: List[str] = []
     for m in INLINE_CODE.finditer(line):
-        for a in PLACEHOLDER_ANGLE.finditer(m.group(0)):
+        code = m.group(0)
+        for a in PLACEHOLDER_ANGLE.finditer(code):
+            # `create<Entitas>FilterSource`, `Array<id>`: `<…>` yang menempel di belakang identifier adalah pola
+            # nama atau generik, bukan slot template yang lupa diisi (47 V8).
+            if _IDENT_TAIL.match(code[a.start() - 1]):
+                continue
             if a.group(1).strip().lower() in SLOT_WORDS:
                 hits.append(a.group(0))
     prose = INLINE_CODE.sub(" ", line)
@@ -1092,6 +1101,57 @@ def find_placeholders(line: str) -> List[str]:
 
 PLACEHOLDER_ACTION = ("Ganti `TBD`/`TODO`/`FIXME`/`diisi nanti`/slot `<…>` dengan isi nyata. JSX (`<X />`), "
                       "generik TS, dan operator perbandingan bukan placeholder.")
+
+
+# ---------------------------------------------------------------- Prettier vs dokumen taskdir (47 V6)
+#
+# Penanda `frontenddev/docs/.gitignore` (`*`) hanya dibaca git. Prettier membaca `.gitignore` dan `.prettierignore`
+# di direktori kerjanya saja, jadi `prettier --check .` ikut memeriksa dokumen taskdir dan `lint` penutup merah oleh
+# berkas yang bukan kode. Baris `PRETTIER_DOCS_LINE` di `.prettierignore` akar menutupnya.
+
+PRETTIER_DOCS_LINE = "/frontenddev/docs/"
+PRETTIER_IGNORE = ".prettierignore"
+_PRETTIER_CONFIG = re.compile(r"^(?:\.prettierrc(?:\.[a-z0-9]+)?|prettier\.config\.[a-z]+)$")
+
+
+def uses_prettier(root: Path) -> bool:
+    """Repo memakai Prettier: ada di `package.json` (dependensi atau kunci `prettier`), atau berkas konfigurasinya ada."""
+    try:
+        if any(p.is_file() and (_PRETTIER_CONFIG.match(p.name) or p.name == PRETTIER_IGNORE) for p in root.iterdir()):
+            return True
+        manifest = json.loads((root / "package.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(manifest, dict):
+        return False
+    deps = [manifest.get(k) for k in ("dependencies", "devDependencies")]
+    return "prettier" in manifest or any(isinstance(d, dict) and "prettier" in d for d in deps)
+
+
+def prettier_ignores_docs(root: Path) -> bool:
+    """`.prettierignore` akar memuat baris yang menutup `frontenddev/docs/` (atau seluruh `frontenddev/`)."""
+    try:
+        lines = (root / PRETTIER_IGNORE).read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, UnicodeDecodeError):
+        return False
+    covered = False
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        negated = line.startswith("!")
+        pattern = re.sub(r"/\*{1,2}$", "", line.lstrip("!").lstrip("/").rstrip("/"))
+        if pattern in ("frontenddev", "frontenddev/docs"):
+            covered = not negated
+    return covered
+
+
+def prettier_docs_problem(root: Path) -> str:
+    """Kosong bila Prettier tidak dipakai atau dokumen taskdir sudah diabaikannya; selain itu masalahnya."""
+    if not uses_prettier(root) or prettier_ignores_docs(root):
+        return ""
+    return (f"repo memakai Prettier tetapi `{PRETTIER_IGNORE}` belum memuat `{PRETTIER_DOCS_LINE}` — "
+            "`prettier --check` ikut memeriksa dokumen taskdir")
 
 
 # ================================================================ 3. lane & sections
@@ -1250,7 +1310,7 @@ def strip_status_line(text: str) -> str:
 # terdeteksi, tetapi skrip tidak dapat membuktikan keaslian Riwayat itu sendiri.
 
 HISTORY_HEADING = "## Riwayat Rantai"
-HISTORY_KINDS = ("akar", "draft", "approve", "reopen", "eskalasi", "amandemen", "abandon")
+HISTORY_KINDS = ("akar", "draft", "approve", "reopen", "eskalasi", "amandemen", "abandon", "tuntas")
 HISTORY_FREE = ("persetujuan", "alasan")
 HISTORY_SEP = " · "
 _HISTORY_LINE = re.compile(r"^- (?P<n>\d+) · (?P<kind>[a-z]+)(?P<rows>(?: (?:FLOW|UI|CONTRACT|BRIEF))*) · "
@@ -1399,6 +1459,20 @@ def last_root_seal(events: List[Dict[str, Any]]) -> str:
         if e["kind"] in ROOT_KINDS:
             return e["fields"].get("akar", "")
     return ""
+
+
+def sealed_event(events: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Kejadian `tuntas` yang masih berlaku, atau `None` (47 V3).
+
+    Segel ditulis `chain.py seal` sesudah `REPORT.md` terbit. Ia berlaku sampai ada `reopen` sesudahnya: rantai
+    bersegel tetap tuntas apa pun commit yang mendarat kemudian, dan hanya dibuka lagi lewat keputusan eksplisit.
+    """
+    for e in reversed(events):
+        if e["kind"] == "reopen":
+            return None
+        if e["kind"] == "tuntas":
+            return e
+    return None
 
 
 def last_draft(events: List[Dict[str, Any]], row: str) -> Optional[Dict[str, Any]]:
@@ -2073,6 +2147,22 @@ def review_is_fresh(root: Path, taskdir_rel: str) -> bool:
     if not full or not git_ok(root, "merge-base", "--is-ancestor", full, "HEAD")[0]:
         return False
     return not any(carries_code(root, sha) for sha in git(root, "rev-list", f"{full}..HEAD").split())
+
+
+def late_chain_commits(root: Path, taskdir_rel: str) -> Optional[List[str]]:
+    """Commit rantai `(<slug>)` pembawa kode sesudah `head:` `REVIEW.md`, atau `None` bila `head` tak dapat dinilai.
+
+    Pembeda dua sebab review basi (47 V4): unit rantai yang mendarat sesudah review belum pernah dinilai (daftar
+    berisi), sedangkan commit di luar rantai (`README.md`, kerja taskdir lain) tidak mengubah apa yang dinilai
+    (daftar kosong). `None`: `head` bukan sha, tidak dikenal, atau bukan leluhur `HEAD` (riwayat ditulis ulang).
+    """
+    head = read_status(root / taskdir_rel / "REVIEW.md", "head")
+    if not re.fullmatch(r"[0-9a-f]{7,40}", head):
+        return None
+    full = git(root, "rev-parse", "--verify", "-q", f"{head}^{{commit}}").strip()
+    if not full or not git_ok(root, "merge-base", "--is-ancestor", full, "HEAD")[0]:
+        return None
+    return [sha for sha in chain_commits(root, taskdir_rel, full) if carries_code(root, sha)]
 
 
 def design_gate_checks(add: AddFn, root: Path, taskdir_rel: str, profile_dir: Path,

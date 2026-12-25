@@ -24,6 +24,9 @@ Subperintah:
                  (kaskade: yang disetujui atas hulu lama tidak lagi sah); dokumen hop turun ke
                  `DRAFT`. Plafon 3 per hop dan 6 per taskdir.
 - `abandon`    — tutup taskdir yang tidak dilanjutkan (`status: ABANDONED`) atas keputusan user.
+- `seal`       — segel tuntas (47 V3): kejadian `tuntas` sesudah `REPORT.md` lolos validator. Taskdir bersegel tetap
+                 `TUNTAS` apa pun commit sesudahnya; hanya `reopen` yang membukanya. `--answer` = isi mundur atas
+                 keputusan user untuk taskdir yang review-nya basi oleh commit di luar rantai (47 V4).
 - `files`      — cetak berkas rantai (commit kode berscope `(<slug>)` sejak `base_commit`) — rentang review penutup.
 - `escalate`   — geser `lane`/`sections` ke atas dan tambah baris ledger. Plafon 2/taskdir.
 - `revisions`  — hitung revisi berturut sebuah hop; exit 1 bila plafon 2 sudah habis.
@@ -67,6 +70,7 @@ from precondition_lib import (  # noqa: E402
     content_snapshot,
     drafts_since_open,
     expected_rows,
+    file_sidik,
     find_repo_root,
     history_line,
     history_section,
@@ -74,6 +78,7 @@ from precondition_lib import (  # noqa: E402
     lane_tamper,
     last_draft,
     last_root_seal,
+    late_chain_commits,
     locked_brief_problems,
     normalize_taskdir,
     parse_sections,
@@ -81,9 +86,11 @@ from precondition_lib import (  # noqa: E402
     read_history,
     read_status,
     replace_chain_row,
+    review_is_fresh,
     revisions_since_open,
     root_sidik,
     sc_sidik,
+    sealed_event,
     sections_value,
     set_frontmatter_field,
     task_lane_sections,
@@ -103,6 +110,8 @@ LANE_RANK = {"HOTFIX_MINOR": 0, "FAST_FORWARD": 1, "REFACTOR_ARCH": 1, "FULL_PIP
 # Rute plafon habis (12 J43, padanan 11 H28): tidak ada jalan pintas yang me-reset plafon.
 CAP_ROUTE = ("hentikan gate; `frontend:lead` bertanya lewat `AskUserQuestion`: rumuskan ulang di taskdir baru "
              "(`chain.py abandon` taskdir ini) atau hentikan")
+SEALED = ("taskdir sudah disegel tuntas (Riwayat #{n}) — permintaan lanjutan dibuka di taskdir baru; rantai ini hanya "
+          "dibuka lagi lewat `chain.py reopen` atas keputusan user")
 RIWAYAT_BROKEN = ("laporkan ke user lewat `frontend:lead`; Riwayat hanya ditulis `chain.py`, dilarang menambalnya "
                   "dengan tangan")
 
@@ -192,15 +201,19 @@ class Chain:
         n = len(self.history(text)) + 1
         return append_history(text, history_line(n, kind, rows, fields, free)), n
 
-    def require_rooted(self, intact: bool = True) -> List[Dict]:
+    def require_rooted(self, intact: bool = True, sealed_ok: bool = False) -> List[Dict]:
         """Akar terkunci (`chain.py root`): kejadian pertama `akar`. Mengembalikan kejadian Riwayat.
 
         `intact`: sidik akar wajib sama dengan kejadian akar/eskalasi/amandemen terakhir (12 J47, 24) — suntingan
         akar yang menggantung diselesaikan lewat amandemen lebih dulu, tidak dibawa diam-diam ke kejadian lain.
+        `sealed_ok`: hanya `reopen` dan `seal` yang boleh berjalan atas taskdir bersegel tuntas (47 V3).
         """
         events = self.history()
         if not events or events[0]["kind"] != "akar":
             raise ChainError("akar belum terkunci — jalankan `chain.py root` (`frontend:task` Phase 4) lebih dulu.")
+        seal = sealed_event(events)
+        if seal and not sealed_ok:
+            raise ChainError(SEALED.format(n=seal["n"]) + ". Tidak ada berkas yang diubah.")
         if intact and root_sidik(self.text())[:12] != last_root_seal(events):
             raise ChainError(f"`{self.task_rel}` disunting di luar `chain.py amend`/`escalate` — selesaikan dulu "
                              "lewat `frontend:lead`: amandemen akar (`validate_task.py --amend` lalu `chain.py "
@@ -549,7 +562,7 @@ class Chain:
             raise ChainError("`--reason` kosong — sebut pemicu re-entry (mis. berkas yatim, BLOCKED berulang).")
         reason = one_line(reason, "--reason")
         self.require_active()
-        events = self.require_rooted()
+        events = self.require_rooted(sealed_ok=True)
         self.require_ledger_shape()
         entry = self.entry(row)
         if entry["mark"] != "x":
@@ -612,6 +625,58 @@ class Chain:
         self.write_all({self.task_rel: text})
         return f"CHAIN ABANDON: {self.taskdir_rel} ABANDONED{note}"
 
+    def seal(self, answer: str = "") -> str:
+        """Segel tuntas (47 V3): kejadian `tuntas` — sesudahnya taskdir `TUNTAS` apa pun commit berikutnya.
+
+        Jalur biasa (dipanggil sesudah `REPORT.md` terbit): review segar dan `validate_report.py` `PASS`. Isi mundur
+        (47 V4, `--answer`): review basi oleh commit **di luar** rantai — taskdir yang selesai sebelum segel ada.
+        Commit rantai pembawa kode sesudah `head` review belum pernah dinilai, jadi tidak pernah disegel.
+        """
+        answer = one_line(answer, "--answer") if answer else ""
+        self.require_active()
+        events = self.require_rooted(sealed_ok=True)
+        prev = sealed_event(events)
+        if prev:
+            raise ChainError(f"taskdir sudah disegel tuntas (Riwayat #{prev['n']}) — tidak ada yang diubah.")
+        self.require_ledger_shape()
+        pending = [e["row"] for e in self.entries() if e["mark"] != "x"]
+        if pending:
+            raise ChainError(f"hop {pending} belum tercentang — rantai belum selesai; tidak ada yang disegel.")
+        ready = [b.name for b in self.briefs() if read_status(b) == "READY"]
+        if ready:
+            raise ChainError("brief `READY` belum dieksekusi: " + ", ".join(ready) + " — tidak ada yang disegel.")
+        review = self.taskdir / "REVIEW.md"
+        verdict = read_status(review, "verdict") if review.is_file() else ""
+        if verdict not in ("PASS", "WARNING"):
+            raise ChainError(f"`REVIEW.md` {'ber-verdict `' + verdict + '`' if verdict else 'absen atau tanpa verdict'} — "
+                             "segel hanya atas review penutup `PASS`/`WARNING`.")
+        report_rel = f"{self.taskdir_rel}/REPORT.md"
+        if not (self.root / report_rel).is_file():
+            raise ChainError("`REPORT.md` belum ada — jalankan `frontend:report` lebih dulu.")
+        backfill = not review_is_fresh(self.root, self.taskdir_rel)
+        if backfill:
+            late = late_chain_commits(self.root, self.taskdir_rel)
+            if late:
+                raise ChainError(f"{len(late)} commit rantai `({self.slug})` pembawa kode mendarat sesudah `head` review "
+                                 "— unit itu belum pernah dinilai; review ulang lewat `frontend:architect` Phase 4, "
+                                 "bukan segel.")
+            if not answer:
+                raise ChainError("`REVIEW.md` basi (commit di luar rantai mendarat sesudahnya, atau riwayat ditulis "
+                                 "ulang) — segel isi mundur menuntut `--answer` berisi jawaban user dari "
+                                 "`AskUserQuestion`.")
+        else:
+            ok, out = run_script(str(PLUGIN_SKILLS / "report" / "scripts" / "validate_report.py"),
+                                 "--taskdir", self.taskdir_rel, "--root", str(self.root))
+            if not ok:
+                raise ChainError(f"`validate_report.py` FAIL — laporan belum terbit, tidak ada yang disegel:\n{out}")
+        head = read_status(review, "head")
+        text, n = self.record(self.text(), "tuntas", [],
+                              [("review", f"{verdict} {head[:7] or '-'}"), ("report", file_sidik(self.root, report_rel))],
+                              ("persetujuan", answer) if answer else None)
+        self.write_all({self.task_rel: text})
+        return (f"CHAIN SEAL: {self.taskdir_rel} TUNTAS — review {verdict} @ {head[:7] or '-'}"
+                + (" · isi mundur" if backfill else "") + f" (Riwayat #{n})")
+
     def escalate(self, lane: str, sections_raw: str, reason: str) -> str:
         if not reason.strip():
             raise ChainError("`--reason` kosong — sebut pemicu eskalasi (mis. temuan yang menuntut hop baru).")
@@ -663,7 +728,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Ledger ## Chain dan ## Riwayat Rantai frontend")
     sub = parser.add_subparsers(dest="cmd", required=True)
     for name in ("init", "root", "amend", "draft", "status", "verify", "approve", "reopen", "escalate",
-                 "revisions", "abandon", "files"):
+                 "revisions", "abandon", "seal", "files"):
         p = sub.add_parser(name)
         p.add_argument("--taskdir", required=True)
         p.add_argument("--root", default=None)
@@ -675,6 +740,8 @@ def main() -> None:
             p.add_argument("--answer", required=True, help="jawaban user apa adanya dari AskUserQuestion")
         if name in ("reopen", "escalate", "abandon", "amend"):
             p.add_argument("--reason", required=True)
+        if name == "seal":
+            p.add_argument("--answer", default="", help="isi mundur: jawaban user apa adanya dari AskUserQuestion")
         if name == "escalate":
             p.add_argument("--lane", required=True, choices=list(ROOTED_LANES))
             p.add_argument("--sections", required=True)
@@ -706,6 +773,8 @@ def main() -> None:
             print(chain.escalate(args.lane, args.sections, args.reason))
         elif args.cmd == "abandon":
             print(chain.abandon(args.reason))
+        elif args.cmd == "seal":
+            print(chain.seal(args.answer))
         elif args.cmd == "files":
             print("\n".join(chain_files(chain.root, chain.taskdir_rel)) or "(nol berkas rantai)")
         elif args.cmd == "revisions":
