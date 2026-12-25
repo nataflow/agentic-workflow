@@ -1,7 +1,7 @@
 {
   "name": "fullstack",
   "description": "Skill dan subagent untuk memahami seluruh aplikasi di satu perusahaan dari root multi-repo (satu proyek seperti wms/{api,frontend}, atau banyak proyek sekaligus): peta aplikasi PETA.md yang dibangun skrip dari profil backend dan frontend tiap repo tanpa membaca kode, explore permukaan atas satu pertanyaan konkret lewat subagent repo-scout dengan jahitan frontend ke backend dan API ke API yang dicocokkan skrip, dan penelusuran alur di dalam repo lewat subagent backend-explorer dan frontend-explorer. Untuk kerja lintas BE+FE: tiket fullstack, kontrak BE+FE bersegel yang direview contract-reviewer, dan delegasi satu tiket per repo lewat backend:ticket/frontend:ticket supaya frontend tidak menunggu backend. Tidak menulis kode di repo anak; rantai tiap repo berjalan lewat gerbang backend/frontend di dalam repo itu",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "author": {
     "name": "Fakhrul Nugroho",
     "email": "fakhrulnugroho15@gmail.com"
