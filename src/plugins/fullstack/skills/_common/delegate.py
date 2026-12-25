@@ -191,8 +191,10 @@ def cmd_check(root: Path, args: argparse.Namespace) -> int:
         return 1
     gates = ", ".join(f"{r['repo']} → `{SIDE_GATE[r['sisi']]}` ticket_source `{r['ticket']}`"
                       for r in c["tiket"] if r["state"] == "READY")
+    # Kontrak tertutup tidak lagi diarahkan ke gerbang repo: kerjanya sudah selesai (lapangan 2612-25).
+    tail = "INTEGRASI SELESAI: kontrak ditutup" if c["integrasi"] else f"Lanjut: {gates}"
     emit(args.json, {"status": "PASS", **c},
-         f"{PREFIX} PASS: {rel} · semua AC dipikul\n" + "\n".join(line_of(c)) + f"\n  Lanjut: {gates}")
+         f"{PREFIX} PASS: {rel} · semua AC dipikul\n" + "\n".join(line_of(c)) + f"\n  {tail}")
     return 0
 
 

@@ -124,6 +124,8 @@ def classify(root: Path, rel: str) -> Dict[str, Any]:
     elif status == "APPROVED":
         if kl.seal_matches(text, fm):
             info["state"] = "APPROVED"
+            if (fm.get("integrasi") or "") == "SELESAI":    # ditutup `delegate.py close` (44 F12)
+                info["note"] = "integrasi SELESAI"
         else:
             info["state"] = "DRIFT"
             info["note"] = ("isi berubah sesudah disetujui" if (fm.get("approved_seal") or "-") not in kl._NA

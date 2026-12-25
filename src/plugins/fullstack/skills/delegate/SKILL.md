@@ -60,7 +60,7 @@ Sesudah tiap tiket READY, jalankan ulang `delegate.py check`.
 1. `python3 <contract.py> sync --kontrak <kontrak> --push` → task induk nataflow
    `{"source":"fullstack","contract_key":…}`. Tiket turunan sudah menyimpan `contract_key` yang sama di metadata
    task-nya (rujukan sementara sampai nataflow punya subtask). `dilewati` bukan kegagalan.
-2. Tampilkan baris `Lanjut:` dari keluaran `delegate.py check` sebagai arahan per repo: buka sesi di folder repo itu,
+2. Tampilkan baris `Lanjut:` dari keluaran `delegate.py check` (kontrak yang sudah ditutup mencetak `INTEGRASI SELESAI` sebagai gantinya: tidak ada yang perlu diarahkan) sebagai arahan per repo: buka sesi di folder repo itu,
    lalu `/backend:tech-lead` atau `/frontend:lead` dengan `ticket_source` tiketnya. Kedua repo bisa dikerjakan
    bersamaan; frontend tidak menunggu backend karena endpoint-nya sudah disepakati di kontrak.
 3. Status lintas repo sesudahnya: `fullstack:lead` atau `delegate.py status`.

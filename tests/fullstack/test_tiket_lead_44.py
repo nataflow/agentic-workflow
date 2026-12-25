@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from conftest import PLUGINS, TD, be_checks
+from conftest import PLUGINS, TD, be_checks, run_script
 from fullstack_helpers import FS_COMMON, run
 from kontrak_helpers import CONTRACT, DELEGATE, FILLED, REPO, approved, child, fill, make_ws, sidik
 
@@ -128,6 +128,10 @@ def test_close_menuntut_semua_taskdir_ber_report_lalu_task_induk_done(ws):
     assert run(DELEGATE, ws, "status")[1]["kontrak"][0]["integrasi"] is True
     assert run(CONTRACT, ws, "state")[1]["kontrak"][0]["state"] == "APPROVED", "close di luar segel"
     assert run(DELEGATE, ws, "close", "--kontrak", rel)[0].returncode == 1
+    # Lapangan 2612-25: kontrak tertutup tidak lagi diarahkan ke gerbang repo, dan `state` menandainya.
+    assert run(CONTRACT, ws, "state")[1]["kontrak"][0]["note"] == "integrasi SELESAI"
+    teks = run_script(DELEGATE, "check", "--kontrak", rel, cwd=ws).stdout
+    assert "INTEGRASI SELESAI: kontrak ditutup" in teks and "Lanjut:" not in teks
     with FakeMCP() as f:
         nf = Nataflow(f, workspaces=["aaaaaaaa-0000-4000-8000-000000000001"])
         enable_sync(ws, f.url)
