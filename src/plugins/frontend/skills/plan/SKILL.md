@@ -9,7 +9,7 @@ user-invocable: false
 - Brief lahir `READY` dan tidak pernah menulis status lain; `DONE`/`BLOCKED` milik `architect`.
 - Batch brief dicatat `chain.py draft --row BRIEF` hanya sesudah `validate_briefs.py` `PASS` dan — pada lane non-MINOR — ronde `doc-reviewer` terakhir `PASS` atas konten yang sama; skrip menolak sebaliknya. Brief dan `REVIEW-PLAN.md` tidak pernah di-commit: dokumen taskdir diabaikan git dan dicerminkan ke nataflow.
 - Approval breakdown hanya lewat jawaban eksplisit user di `AskUserQuestion` yang dimateraikan `chain.py approve --row BRIEF`; diam atau jawaban ambigu bukan persetujuan.
-- Tiap brief memikul minimal satu `SC-{n}` (`fulfills`), 1–5 berkas non-test, test co-located, dan Done Criteria biner; test, lint, dan build tidak pernah dijalankan per brief.
+- Tiap brief memikul minimal satu `SC-{n}` (`fulfills`), 1–5 berkas non-test (brief `mechanical: true`: sampai 20), test co-located, dan Done Criteria biner; test, lint, dan build tidak pernah dijalankan per brief.
 - Dilarang membuat, mengubah, atau menghapus berkas di `src/` selama skill ini berjalan.
 
 ## Precondition [REQUIRED]
@@ -25,7 +25,7 @@ user-invocable: false
 
 - `taskdir` — string — `[REQUIRED]` — taskdir aktif.
 - `mode` — string — `[REQUIRED]` — `CONTRACT` (lane non-MINOR, seri pertama), `MINOR` (lane `HOTFIX_MINOR`, seri pertama), `REVISE` (batch belum disetujui, user meminta revisi), `APPEND` (hop BRIEF dibuka ulang: brief remedi unit `BLOCKED`, brief perbaikan atas `REVIEW.md` `BLOCKED` atau verifikasi penutup merah, atau brief penampung berkas yatim sesudah kontrak dilengkapi). Tidak ada nilai bawaan.
-- `max_files_per_unit` — integer — default `5` — kuota berkas non-test per brief (Check L).
+- `max_files_per_unit` — integer — default `5` — kuota berkas non-test per brief (Check L); brief `mechanical: true` berkuota 20.
 
 ## Workflow
 
@@ -51,10 +51,12 @@ user-invocable: false
 
 Pecah per batas layer mengacu `references/slicing-patterns.md`: Unit 01 data & transport (DTO, service, API layer + test), Unit 02 logic (view-model, controller + test), Unit 03 presentasi. Perbaikan terisolasi: 1–2 unit. Tiap brief kompilabel mandiri sesudah mendarat (bagian 4 butir 6b) — gerbang kompilasi per-brief `architect` menagihnya. `depends_on` hanya ke nomor lebih kecil.
 
+**Brief mekanis.** Satu substitusi yang sama diulang di banyak berkas tanpa mengubah perilaku — mengganti path impor atau alias, mengganti nama simbol, memindah berkas beserta impornya — ditulis sebagai satu brief ber-frontmatter `mechanical: true`, bukan dipecah per lima berkas: kuotanya 20 berkas non-test, seksi 4 wajib memuat satu baris `` - **Pola mekanis**: `<sebelum>` → `<sesudah>` ``, dan test pendamping hanya ditagih untuk berkas `CREATE` (berkas `MODIFY` dijaga suite yang ada lewat verifikasi penutup). Syaratnya ketiganya: pola itu satu-satunya perubahan di tiap berkas, tidak ada signature, tipe ekspor, atau cabang logika yang berubah, dan tiap berkas tetap ber-`Anchor`. Satu saja tidak terpenuhi → brief biasa. Lebih dari 20 berkas → beberapa brief mekanis berurutan per direktori. `doc-reviewer` menilai klaim mekanisnya; klaim palsu adalah `BLOCKER`.
+
 ### Phase 3 — Tulis Brief & Gate Plan Review
 
 1. Tulis tiap `brief-<NN>-<unit>.md` persis bagian 1 `templates/brief-template.md`: `status: READY`, `based_on` dari `git rev-parse --short HEAD`, `fulfills`, `covers` (kosong pada MINOR), `files_touched`, `verification`, dan lima seksi. Dilarang menulis langkah "jalankan typecheck/test" di seksi 4.
-2. Jalankan `python3 ${CLAUDE_PLUGIN_ROOT}/skills/plan/scripts/validate_briefs.py --taskdir <taskdir> [--brief <NN>] [--contract]` per brief lalu per batch — `--contract` pada lane non-MINOR. `FAIL` → perbaiki dan ulangi sampai `PASS`.
+2. Jalankan `python3 ${CLAUDE_PLUGIN_ROOT}/skills/plan/scripts/validate_briefs.py --taskdir <taskdir> [--brief <NN>] [--contract]` per brief lalu per batch — `--contract` pada lane non-MINOR. `FAIL` → perbaiki dan ulangi sampai `PASS`. Butuh bunyi persis sebuah aturan (kuota, direktori wajib ber-test, bentuk baris pola atau drift) → `validate_briefs.py --rules`; dilarang membuka kode skrip untuk mencarinya.
 3. **Gate Plan Review** (lane non-MINOR): hidrasi `dispatcher/reviewer.md`, jalankan gerbang masuknya (`review_round.py open --gate plan`), dispatch `doc-reviewer` (`subagent_type`: `frontend:doc-reviewer`), lalu petakan balikan lewat `### Penanganan Balikan` template itu — termasuk `review_round.py record`. Plafon 2 ronde per putaran, 8 per taskdir — putaran baru dimulai sesudah batch yang lolos ronde `PASS` dicatat `chain.py draft` (Phase 4), sesudah `reopen` yang membuka hop BRIEF atau hop di atasnya, atau sesudah `chain.py escalate`; plafon habis → Failure path 7; `BLOCKED` apa pun — termasuk yang hanya ber-`BLOCKER [MEKANIS]` — → perbaiki, jalankan validator sampai `PASS`, lalu ronde 2 menyempit atas konten final; konten yang berubah sesudah ronde `PASS` juga menuntut ronde menyempit. Approval menuntut ronde terakhir `PASS` atas konten batch yang persis sama dan tidak didahului `reopen` hop BRIEF sesudah ronde itu; kejadian `draft` Phase 4 tidak membatalkan ronde.
 
 ### Phase 4 — Catat Batch
@@ -71,7 +73,7 @@ Satu kejadian `draft BRIEF` untuk seluruh batch, di semua mode (CONTRACT, MINOR,
 ## Guardrails
 
 - **SUMBER HULU TERCENTANG**: dilarang memecah brief di atas hop hulu yang belum `[x]` atau yang kontennya berubah sesudah disetujui — prasyarat skrip menagih keduanya.
-- **KUOTA & CO-LOCATION**: 1–5 berkas non-test per unit; logic baru berpasangan test di brief yang sama.
+- **KUOTA & CO-LOCATION**: 1–5 berkas non-test per unit (brief `mechanical: true`: sampai 20, satu pola substitusi); logic baru berpasangan test di brief yang sama.
 - **DONE CRITERIA BINER**: butir terminal bertanda `(verifikasi penutup)` dan relatif baseline; kalimat umum "fitur bekerja" dilarang.
 - **NO PER-UNIT VERIFICATION**: dilarang menulis instruksi menjalankan typecheck, lint, test, atau build di brief mana pun.
 - **ADAPTER NAMING ONLY**: path dan perintah mengikuti adapter `stack`; nama berkas stack lain adalah cacat Check K.

@@ -55,7 +55,7 @@ Severity menurut tabel `references/structure-dimensions.md` bagian 6. Verdict: `
 ### Phase 4 — Laporan
 
 - Chat saja: skala, tabel lima dimensi, temuan, kandidat yang gugur, dan urutan perbaikan.
-- Terbit (`write: true` atau pilihan user di Phase 1): tulis `frontenddev/reviews/<YYMMDDhhmm>-arch-<slug>.md` persis `templates/arch-template.md`, lalu `python3 ${CLAUDE_PLUGIN_ROOT}/skills/review/scripts/validate_audit.py --path <berkas>` sampai `PASS`, `git add <berkas>`, commit `docs(review): audit arch-<slug>`, lalu prosedur `lead/references/nataflow-sync.md` (`--repo-docs review`).
+- Terbit (`write: true` atau pilihan user di Phase 1): tulis `frontenddev/reviews/<YYMMDDhhmm>-arch-<slug>.md` persis `templates/arch-template.md`, lalu `python3 ${CLAUDE_PLUGIN_ROOT}/skills/review/scripts/validate_audit.py --path <berkas>` sampai `PASS` (bentuk yang ditagih: `validate_audit.py --rules`, bukan dengan membaca kode skrip), `git add <berkas>`, commit `docs(review): audit arch-<slug>`, lalu prosedur `lead/references/nataflow-sync.md` (`--repo-docs review`).
 
 ## Guardrails
 

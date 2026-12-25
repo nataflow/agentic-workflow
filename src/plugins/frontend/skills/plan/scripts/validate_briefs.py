@@ -41,6 +41,8 @@ from precondition_lib import (  # noqa: E402
     FrontmatterError,
     ac_rows,
     brief_actions,
+    emit_rules,
+    FILE_ACTIONS,
     inside_root,
     normalize_taskdir,
     section_lines,
@@ -110,6 +112,21 @@ CLOSING_MARK = "(verifikasi penutup)"
 TEST_REQUIRED_DIRS = ("services/", "view-model/", "hooks/api/", "controllers/")
 TEST_FILE = re.compile(r"\.(test|spec)\.[a-z]+$", re.IGNORECASE)
 
+# Check L — kuota berkas non-test per brief.
+MAX_FILES = 5
+# Brief mekanis (47 V10): satu substitusi yang sama diulang di banyak berkas (ganti path impor, ganti nama simbol,
+# pindah berkas) tanpa mengubah perilaku. Kuota 5 memecah refaktor seperti itu menjadi puluhan unit yang isinya
+# identik; kuotanya dilonggarkan, dan imbalannya pola wajib ditulis sebagai satu baris yang dapat diperiksa reviewer.
+MECHANICAL_FIELD = "mechanical"
+MECHANICAL_MAX_FILES = 20
+MECHANICAL_LINE = re.compile(r"^- \*\*Pola mekanis\*\*:\s*`[^`]+`\s*\u2192\s*`[^`]+`")
+MECHANICAL_FORMAT = "- **Pola mekanis**: `<sebelum>` \u2192 `<sesudah>`"
+DRIFT_FORMAT = "- <warisan> \u2192 <modern> \u00b7 deteksi `<pola> @ <glob>`"
+
+
+def is_mechanical(fm: Dict[str, Any]) -> bool:
+    return str(fm.get(MECHANICAL_FIELD, "")).strip().lower() == "true"
+
 # Check K — penamaan lintas stack.
 REACT_STACKS = {"react-vite", "react-native", "nextjs"}
 SVELTE_STACKS = {"sveltekit", "svelte-vite"}
@@ -156,7 +173,7 @@ class BriefValidator:
         root: Optional[Path] = None,
         brief_filter: Optional[str] = None,
         contract_mode: bool = False,
-        max_files_per_unit: int = 5,
+        max_files_per_unit: int = MAX_FILES,
         profile_dir: Optional[str] = None,
     ):
         self.root = (root or self._find_repo_root()).resolve()
@@ -293,6 +310,14 @@ class BriefValidator:
                     f"{b['name']}: status `{b['status']}` di luar "
                     f"{sorted(VALID_STATUS)}"
                 )
+            flag = str(b["fm"].get(MECHANICAL_FIELD, "false")).strip().lower()
+            if flag not in ("true", "false"):
+                problems.append(f"{b['name']}: `{MECHANICAL_FIELD}: {flag}` wajib `true` atau `false`")
+            elif flag == "true" and not any(
+                    MECHANICAL_LINE.match(line)
+                    for line in strip_code_fences(read_section(b["body"], REQUIRED_SECTIONS[3])).splitlines()):
+                problems.append(f"{b['name']}: brief `{MECHANICAL_FIELD}: true` wajib memuat satu baris pola di seksi 4 "
+                                f"berbentuk `{MECHANICAL_FORMAT}`")
             unit = str(b["fm"].get("unit", "")).strip()
             if "unit" in b["fm"] and not (unit.isdigit() and int(unit) == int(b["nn"])):
                 problems.append(f"{b['name']}: `unit: {unit or '(kosong)'}` ≠ nomor nama berkas `{b['nn']}` (12 J32)")
@@ -415,17 +440,19 @@ class BriefValidator:
             files = self._files(b)
             deleted = self._deleted(b)
             non_test = [f for f in files if not TEST_FILE.search(f) and f not in deleted]
+            quota = MECHANICAL_MAX_FILES if is_mechanical(b["fm"]) else self.max_files
             if not files:
                 problems.append(f"{b['name']}: `files_touched` kosong")
-            if len(non_test) > self.max_files:
+            if len(non_test) > quota:
                 problems.append(
                     f"{b['name']}: {len(non_test)} berkas non-test melampaui kuota "
-                    f"{self.max_files} → {non_test}"
+                    f"{quota}{' (brief mekanis)' if is_mechanical(b['fm']) else ''} → {non_test}"
                 )
         if problems:
             self._add(cid, name, "FAIL", f"{len(problems)} unit melampaui kuota",
-                      "Pecah unit sampai maksimal "
-                      f"{self.max_files} berkas non-test per brief.", problems)
+                      f"Pecah unit sampai maksimal {self.max_files} berkas non-test per brief. Satu substitusi yang "
+                      f"sama di banyak berkas boleh dijadikan brief `{MECHANICAL_FIELD}: true` (kuota "
+                      f"{MECHANICAL_MAX_FILES}); aturannya: `validate_briefs.py --rules`.", problems)
         else:
             self._add(cid, name, "PASS", f"{len(targets)} unit di dalam kuota")
 
@@ -440,10 +467,16 @@ class BriefValidator:
             deleted = self._deleted(b)
             files = [f for f in self._files(b) if f not in deleted]
             tests = [f for f in files if TEST_FILE.search(f)]
+            # Brief mekanis (47 V10) tidak mengubah perilaku berkas yang disuntingnya, jadi berkas `MODIFY` dijaga
+            # suite yang sudah ada lewat verifikasi penutup; hanya logic yang baru lahir (`CREATE`) wajib ber-test.
+            created = ({p for p, (a, _) in self._action_table(b).items() if a == "CREATE"}
+                       if is_mechanical(b["fm"]) else None)
             for f in files:
                 if TEST_FILE.search(f):
                     continue
                 if not any(seg in f for seg in TEST_REQUIRED_DIRS):
+                    continue
+                if created is not None and f not in created:
                     continue
                 stem = Path(f).name
                 stem = stem[: stem.rfind(".")] if "." in stem else stem
@@ -1159,22 +1192,59 @@ class BriefValidator:
         }, indent=2)
 
 
+def rules() -> List[Tuple[str, str]]:
+    """Aturan yang paling sering dicari penulis brief dan profil, disusun dari konstanta di atas (47 V13)."""
+    dirs = ", ".join(f"`{d}`" for d in TEST_REQUIRED_DIRS)
+    return [
+        ("S", "frontmatter wajib: " + ", ".join(f"`{f}`" for f in REQUIRED_FM_FIELDS)
+              + f"; opsional `{MECHANICAL_FIELD}: true|false`"),
+        ("S", "`status` sah: " + ", ".join(f"`{s}`" for s in sorted(VALID_STATUS))
+              + "; field list (`[...]` atau butir `- `): " + ", ".join(f"`{f}`" for f in LIST_FIELDS)),
+        ("S", "seksi wajib, urut, judul persis: " + " · ".join(f"`{h}`" for h in REQUIRED_SECTIONS)),
+        ("L", f"kuota {MAX_FILES} berkas non-test per brief (`--max-files`); brief `{MECHANICAL_FIELD}: true`: "
+              f"{MECHANICAL_MAX_FILES}; berkas test dan berkas `DELETE` tidak dihitung"),
+        ("S", f"brief `{MECHANICAL_FIELD}: true` wajib memuat di seksi 4 satu baris `{MECHANICAL_FORMAT}`: satu "
+              "substitusi yang sama di semua berkasnya, tanpa perubahan perilaku"),
+        ("T", f"berkas non-test di {dirs} wajib punya test pendamping `<nama>.test.*`/`<nama>.spec.*` di "
+              "`files_touched` brief yang sama; `x.svelte.ts` berpasangan dengan `x.test.ts` atau `x.svelte.test.ts`; "
+              f"brief `{MECHANICAL_FIELD}: true`: hanya berkas `CREATE` yang ditagih"),
+        ("R", "tabel aksi seksi 3 `| Aksi | Berkas | Anchor |`: aksi " + ", ".join(f"`{a}`" for a in FILE_ACTIONS)
+              + "; `CREATE` belum ada di disk, `MODIFY`/`DELETE` sudah ada; `MODIFY` wajib ber-anchor ekspor top-level"),
+        ("F", "seksi 4 dilarang menyuruh menjalankan typecheck/lint/test/build; Done Criteria yang menyebut perintah "
+              f"terminal wajib diawali `{CLOSING_MARK}`"),
+        ("V", "`verification` = salinan persis perintah `commands.md` profil atau `## Commands` adapter; operator "
+              "shell (`;` `&` `|` `$` `<` `>`) hanya sah di salinan persis itu"),
+        ("C", "`--contract`: tiap AC ber-cara-verifikasi `test otomatis` dipikul brief `READY`/`DONE` yang "
+              "`files_touched`-nya memuat berkas test; nomor `AC-<n>` ditagih di isi test sesudah brief `DONE`"),
+        ("P", f"baris `drift.md` profil: `{DRIFT_FORMAT}` (dua span `` `<pola>` @ `<glob>` `` juga sah); Pola Acuan "
+              "brief yang jatuh di glob sebuah baris drift wajib menyebut bentuk modern-nya"),
+        ("G", "tiap `SC-{n}` aktif `TASK.md` dipikul `fulfills` minimal satu brief `READY`/`DONE`"),
+    ]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Frontend Brief Validator")
-    parser.add_argument("--taskdir", required=True,
+    parser.add_argument("--rules", action="store_true",
+                        help="cetak tabel aturan dari konstanta skrip lalu keluar (tanpa --taskdir)")
+    parser.add_argument("--taskdir", default=None,
                         help="path taskdir relatif root repo, "
                              "misal frontenddev/docs/2509051200-order-export")
     parser.add_argument("--brief", default=None,
                         help="batasi predikat rencana ke satu unit (NN)")
     parser.add_argument("--contract", action="store_true",
                         help="aktifkan Check E & C terhadap CONTRACT.md (lane non-MINOR)")
-    parser.add_argument("--max-files", type=int, default=5,
+    parser.add_argument("--max-files", type=int, default=MAX_FILES,
                         help="kuota berkas non-test per unit (default 5)")
     parser.add_argument("--profile-dir", default=None, dest="profile_dir",
                         help="direktori profil, default .claude/profile/frontenddev (lokasi lama .claude/profile hanya dibaca untuk MIGRATE)")
     parser.add_argument("--root", default=None, help="root repo target")
     parser.add_argument("--json", action="store_true", help="keluaran JSON")
     args = parser.parse_args()
+    if args.rules:
+        emit_rules("validate_briefs.py", rules(), args.json)
+        sys.exit(0)
+    if not args.taskdir:
+        parser.error("--taskdir wajib (kecuali bersama --rules)")
 
     validator = BriefValidator(
         taskdir=args.taskdir,

@@ -60,7 +60,7 @@ Prasyarat `PASS` dengan mode `PATCH` berarti profil utuh, milik frontend, bersta
 2. **Deduplikasi**: lewati butir yang pola warisan atau resep `deteksi`-nya sudah ada di `drift.md`; catat "dilewati (duplikat)".
 3. **Konflik**: pola pengganti tercatat sebagai pola warisan di `drift.md`, atau pola warisan tercatat sebagai gaya mayoritas di `layer-adoption.md` → hentikan PATCH tanpa menulis apa pun dan sarankan REFRESH. Itu keputusan tim, bukan penambahan baris.
 4. **Resep `deteksi`**: susun `<pola grep> @ <glob>` dalam **satu** span backtick (syarat Check P `validate_briefs.py`) lalu jalankan Grep. ≥ 1 hit → `bukti <file#simbol>`; 0 hit → `bukti user` (sama dengan Phase 3 butir 4).
-5. **Tulis**: tambahkan baris di akhir `drift.md` dengan format `templates/profile-template.md` bagian `drift.md`. Berkas lain tidak disentuh: tanpa pemindaian 18 titik, tanpa baseline, tanpa `.gitignore`.
+5. **Tulis**: tambahkan baris di akhir `drift.md` dengan format `templates/profile-template.md` bagian `drift.md`. Bentuk yang ditagih mesin dicetak `python3 ${CLAUDE_PLUGIN_ROOT}/skills/plan/scripts/validate_briefs.py --rules` (butir `P`); dilarang membuka kode validator untuk mencarinya. Berkas lain tidak disentuh: tanpa pemindaian 18 titik, tanpa baseline, tanpa `.gitignore`.
 6. **Persetujuan**: pemanggil `frontend:architect` → tanpa `AskUserQuestion` (persetujuan sudah diambil di architect Phase 5 butir 2). Pemanggil lain (user meminta "tambah drift X") → sajikan baris final lalu konfirmasi sekali lewat `AskUserQuestion` sebelum menulis.
 7. **Commit**: `git add .claude/profile/frontenddev/drift.md` → `docs: patch frontend profile (drift +<n>)`.
 8. Lompat ke Output; Phase 2–7 tidak dijalankan.

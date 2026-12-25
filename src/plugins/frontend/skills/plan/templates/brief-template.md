@@ -73,11 +73,11 @@ Field opsional `remedies: "<NN>"` disisipkan sesudah `depends_on` **hanya** pada
 
 | Check | Predikat |
 |---|---|
-| **S** Struktur | atas seluruh brief, termasuk `DONE`/`BLOCKED`: 12 field frontmatter bagian 1 lengkap; `depends_on`, `fulfills`, `covers`, `files_touched`, `verification` berbentuk list; `status` `READY`/`DONE`/`BLOCKED`; `unit` = `NN` nama berkas; lima seksi `##` persis urutan |
+| **S** Struktur | atas seluruh brief, termasuk `DONE`/`BLOCKED`: 12 field frontmatter bagian 1 lengkap; field opsional `mechanical: true` (brief mekanis: satu substitusi yang sama di banyak berkas, tanpa perubahan perilaku) menuntut satu baris `` - **Pola mekanis**: `<sebelum>` → `<sesudah>` `` di seksi 4; `depends_on`, `fulfills`, `covers`, `files_touched`, `verification` berbentuk list; `status` `READY`/`DONE`/`BLOCKED`; `unit` = `NN` nama berkas; lima seksi `##` persis urutan |
 | **N** Seri | `unit` berurutan `01..N`; `total_units` brief `READY` seragam dan sama dengan jumlah seluruh brief — brief `DONE`/`BLOCKED` mempertahankan nilainya |
 | **D** DAG | `depends_on` hanya ke nomor lebih kecil, asiklik, minimal satu akar |
-| **L** Kuota | 1–5 berkas non-test per brief; berkas `DELETE` tidak dihitung |
-| **T** Co-location | berkas di `services/`, `view-model/`, `hooks/api/`, `controllers/` berpasangan test bernama `<stem>.` + akhiran (`order.service.test.ts` untuk `order.service.ts`) di brief yang sama; berkas `DELETE` tidak menuntut maupun menjadi pasangan |
+| **L** Kuota | 1–5 berkas non-test per brief; brief `mechanical: true`: 1–20; berkas `DELETE` tidak dihitung |
+| **T** Co-location | berkas di `services/`, `view-model/`, `hooks/api/`, `controllers/` berpasangan test bernama `<stem>.` + akhiran (`order.service.test.ts` untuk `order.service.ts`; modul rune `x.svelte.ts` boleh berpasangan `x.test.ts` atau `x.svelte.test.ts`) di brief yang sama; berkas `DELETE` tidak menuntut maupun menjadi pasangan; brief `mechanical: true` hanya menagih berkas `CREATE` |
 | **F** Tanpa verifikasi per unit | seksi 4 tanpa instruksi menjalankan terminal; butir terminal seksi 5 bertanda `(verifikasi penutup)` |
 | **B** Placeholder | seksi 2–5 tanpa `TBD`/`TODO`/slot `<...>` di luar blok kode |
 | **R** Aksi vs disk | tabel seksi 3 = `files_touched`; path relatif di dalam root repo (tanpa `..`/absolut); `CREATE` belum ada di disk dan belum di-`CREATE` brief hulu non-`BLOCKED`; `MODIFY` sudah ada di disk atau di-`CREATE` brief hulu bernomor lebih kecil, dan ber-`Anchor` (sel utuh, boleh beberapa simbol); `DELETE` ada di disk (atau di-`CREATE` brief hulu), tanpa Anchor; berkas yang di-`DELETE` brief hulu non-`BLOCKED` tidak boleh muncul lagi di brief hilir |

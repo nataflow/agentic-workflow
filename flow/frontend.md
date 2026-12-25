@@ -31,6 +31,7 @@
 | `validate_doc.py` | script | Validator `FLOW.md`/`UI.md`/`CONTRACT.md`, termasuk keterlacakan dua arah di CONTRACT | `skills/_common/validate_doc.py` |
 | `run_verification.py` | script | Menjalankan perintah verifikasi (mode `baseline`/`closing`) lewat `bash -o pipefail` dengan exit code, durasi, timeout, dan `head` baseline | `skills/_common/run_verification.py` |
 | `verify_scope.py` | script | Vonis berkas yang berubah terhadap `files_touched` brief, dan kontrak brief terhadap `sidik_kontrak`-nya | `skills/_common/verify_scope.py` |
+| `land_unit.py` | script | Pendaratan satu unit (47): `--check` memvonis scope dan anchor tanpa mutasi; tanpa itu scope → format → scope → status `DONE` → `git rm`/`git add` → commit unit → `Terselesaikan:` berikutnya. Tidak menulis laporan, tidak menandai `BLOCKED` | `skills/architect/scripts/land_unit.py` |
 | `precondition_lib.py` | script (lib) | Primitif bersama semua skrip prasyarat, validator, dan `chain.py` | `skills/_common/precondition_lib.py` |
 | `taskdir_state.py` | script | Memvonis keadaan tiap taskdir beserta satu rute berikutnya (pemulihan sesi); direktori berawalan titik (`.arsip/`) tidak dipindai | `skills/lead/scripts/taskdir_state.py` |
 | `archive_taskdir.py` | script | Memindahkan taskdir pilihan user (`TUNTAS`, `DITUTUP`, `RUSAK`, `AKAR`) ke `frontenddev/docs/.arsip/`, dicatat di `.arsip/arsip.log`; menolak taskdir yang masih berjalan (47) | `skills/lead/scripts/archive_taskdir.py` |
@@ -41,7 +42,7 @@
 | `check_preconditions.py` | script (×10) | Prasyarat tiap skill kecuali `lead` | `skills/<skill>/scripts/check_preconditions.py` |
 | `ticket.py` | script | Siklus tiket cepat: `state`, `new` (penanda ignore `frontenddev/tickets/.gitignore`), `check`, `approve` (segel `approved_seal`/`approved_seal_norm`), `reopen`, `cancel`, `sync` (`--push`); tidak pernah meng-commit. Diadaptasi dari backend | `skills/ticket/scripts/ticket.py` |
 | `validate_task.py` | script | Validator struktur akar `TASK.md` (`--amend` untuk amandemen) | `skills/task/scripts/validate_task.py` |
-| `validate_briefs.py` | script | 16 check brief: S N D L T F B R V K O E C P G M | `skills/plan/scripts/validate_briefs.py` |
+| `validate_briefs.py` | script | 16 check brief: S N D L T F B R V K O E C P G M. Brief `mechanical: true` (47): kuota L 20 berkas, baris `Pola mekanis` wajib, T hanya menagih berkas `CREATE`. `--rules` mencetak aturan dari konstanta skrip (juga di `validate_task.py` dan `validate_audit.py`) | `skills/plan/scripts/validate_briefs.py` |
 | `validate_review.py` | script | Validator `REVIEW.md`. Verdict diturunkan mekanis | `skills/architect/scripts/validate_review.py` |
 | `validate_report.py` | script | Validator `REPORT.md` | `skills/report/scripts/validate_report.py` |
 | `validate_audit.py` | script | Validator berkas audit `frontenddev/reviews/` | `skills/review/scripts/validate_audit.py` |
@@ -430,6 +431,7 @@ flowchart TD
      - Hidrasi `dispatcher/implementor.md` dan dispatch `code-implementor` tepat sekali.
      - Jalankan `verify_scope.py --brief <b> --worktree` dan pemeriksaan anchor (`git diff -U0`), lalu ambil tindakan dari matriks bukti disk.
      - Sebelum commit unit: **Format unit** — `format` profil atas berkas `CREATE`/`MODIFY` unit, lalu `verify_scope.py` ulang; formatter gagal tidak menahan commit (36 F1). Berkas `DELETE` dihapus `git rm` di commit unit yang sama (36 D1).
+     - Pemeriksaan anchor, format, kenaikan status, dan commit unit dijalankan satu skrip, `land_unit.py` (47): `--check` untuk memilih baris matriks, lalu pendaratan. Hunk berkonteks lain menahan pendaratan sampai main loop membukanya dan mengulang dengan `--anchor-ok "<alasan>"`.
      - Kalau `typecheck-per-brief = ya`, jalankan gerbang kompilasi per unit relatif baseline.
      - Unit DONE → ingest berikutnya. Unit BLOCKED → rantai berhenti.
   4. **Phase 3 (berkas yatim).** Berkas di luar union `files_touched` menghentikan rantai dan dirutekan ke kontrak.

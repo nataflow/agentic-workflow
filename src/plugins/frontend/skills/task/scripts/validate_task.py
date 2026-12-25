@@ -17,7 +17,7 @@ import argparse
 import re
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_common"))
 # Path absolut dicetak apa adanya: variabel root plugin tidak tersedia di shell tool Bash.
@@ -26,6 +26,7 @@ from precondition_lib import (  # noqa: E402
     UNDECODABLE_ACTION,
     undecodable,
     FrontmatterError,
+    emit_rules,
     expected_rows,
     find_repo_root,
     inside_root,
@@ -257,14 +258,46 @@ class TaskValidator:
         return report_json(self.results, root=str(self.root), taskdir=self.taskdir_rel)
 
 
+SC_FORMAT = "- [ ] **SC-{n}**: <hasil terukur> — verifikasi: <alat ukur>"
+MEASURE_TOOLS = ("test <objek>", "diff <objek>", "typecheck <objek>", "lint <objek>", "build <objek>",
+                 "QA manual: <langkah>")
+
+
+def rules() -> List[Tuple[str, str]]:
+    """Aturan akar yang paling sering dicari penulis `TASK.md`, dari konstanta skrip ini (47 V13)."""
+    return [
+        ("1", "heading wajib, urut: " + " · ".join(f"`{h}`" for h in HEADINGS)
+              + f"; `{HISTORY_HEADING}` hanya ditulis `chain.py`, sesudah `## Chain`"),
+        ("2", f"butir SC: `{SC_FORMAT}`, bernomor urut dari `SC-1` tanpa lompatan, 1–{MAX_ACTIVE_SC} butir aktif; "
+              "butir gugur (`~~…~~ — gugur: <alasan>`) hanya sah pada amandemen akar, tetap bernomor, tidak dihitung"),
+        ("3", "alat ukur beserta objeknya: " + " | ".join(f"`{t}`" for t in MEASURE_TOOLS)
+              + "; dilarang `review manual`, `dinilai layak`, `terlihat bagus`, dan menunjuk "
+                "`FLOW.md`/`UI.md`/`CONTRACT.md` (dokumen hilir belum ada)"),
+        ("4", "`## Description` menyebut minimal satu `path:baris` relatif root repo yang benar-benar ada"),
+        ("6", "butir `## Out of Scope`: `- <hal> — <alasan atau pemiliknya>`, minimal satu"),
+        ("7", "akar dari temuan (`finding_source` + `findings`, wajib berpasangan): tiap ID temuan disebut tepat satu "
+              "butir SC yang memuat `> Status: FIXED`. Satu butir SC boleh memikul beberapa ID temuan yang diperbaiki "
+              f"sebagai satu paket kerja, jadi {MAX_ACTIVE_SC} butir aktif bukan batas jumlah temuan"),
+        ("7", "akar dari tiket (`ticket_source`): tiap `AC-{n}` tiket muncul sebagai `TAC-{n}` di SC aktif atau "
+              "`## Out of Scope`"),
+    ]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="TASK.md self-test validator")
-    parser.add_argument("--taskdir", required=True, help="path taskdir relatif root repo")
+    parser.add_argument("--rules", action="store_true",
+                        help="cetak tabel aturan dari konstanta skrip lalu keluar (tanpa --taskdir)")
+    parser.add_argument("--taskdir", default=None, help="path taskdir relatif root repo")
     parser.add_argument("--root", default=None, help="root repo target")
     parser.add_argument("--amend", action="store_true",
                         help="amandemen akar oleh lead: ledger boleh bercentang")
     parser.add_argument("--json", action="store_true", help="keluaran JSON")
     args = parser.parse_args()
+    if args.rules:
+        emit_rules("validate_task.py", rules(), args.json)
+        sys.exit(0)
+    if not args.taskdir:
+        parser.error("--taskdir wajib (kecuali bersama --rules)")
 
     v = TaskValidator(args.taskdir, Path(args.root) if args.root else None, args.amend)
     try:

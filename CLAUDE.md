@@ -136,7 +136,13 @@ skeletons), `dispatcher/` (prompts used to dispatch subagents), `scripts/`, and 
   lifts it; `seal --answer` backfills chains whose review went stale from commits outside the chain. `lead/scripts/
   archive_taskdir.py` moves user-chosen taskdirs to `frontenddev/docs/.arsip/` (dot directories are never scanned),
   `profile/scripts/prettier_ignore.py` adds `/frontenddev/docs/` to `.prettierignore`, and `git grep` stays denied for
-  the reviewer (12 J1) with a deny message that names the `Grep` tool.
+  the reviewer (12 J1) with a deny message that names the `Grep` tool. A brief with `mechanical: true` (one
+  substitution repeated across files, no behavior change) gets a 20-file quota in Check L, must carry a
+  `- **Pola mekanis**:` line in section 4, and Check T bills only its `CREATE` files; `doc-reviewer` judges the claim.
+  `architect/scripts/land_unit.py` lands a unit (`--check`, then scope → format → status → commit) so the main loop
+  never scripts that sequence itself, one SC may carry several audit findings of one work package (the cap of 7 is on
+  SC, not findings), and `validate_briefs.py`/`validate_task.py`/`validate_audit.py` print their rules with `--rules`
+  from the same constants the checks use.
   Step 46: boundary guards are read from lint config as well as `package.json`, two-file duplicates and repeated ternary
   rules are candidates, `PROFIL BASI` flags a profile that lags the code (warning, never a FAIL), and one rule sweep
   outside the script's list is mandatory.

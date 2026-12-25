@@ -22,10 +22,10 @@ import argparse
 import re
 import sys
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_common"))
-from precondition_lib import find_repo_root, git_ok, inside_root, section_lines, split_frontmatter  # noqa: E402
+from precondition_lib import emit_rules, find_repo_root, git_ok, inside_root, section_lines, split_frontmatter  # noqa: E402
 from precondition_lib import cli  # noqa: E402
 
 HEADING = re.compile(r"^### \[P(?P<sev>[123])-(?P<n>\d+)\]\s+\S")
@@ -116,12 +116,38 @@ def check_only_status(root: Path, rel: str) -> List[str]:
         ([f"… dan {len(bad) - 5} baris lain"] if len(bad) > 5 else [])
 
 
+STATUS_ENUM = ("PLANNED", "FIXED <YYYY-MM-DD> — lihat <taskdir>", "DEFERRED <YYYY-MM-DD> — <alasan>",
+               "DROPPED <YYYY-MM-DD> — <alasan>", "OBSOLETE <YYYY-MM-DD>")
+
+
+def rules() -> List[Tuple[str, str]]:
+    """Bentuk berkas audit yang ditagih skrip ini (47 V13). Nama dan jumlah dimensi tidak diperiksa di sini."""
+    return [
+        ("frontmatter", "`artifact: AUDIT_REVIEW`; `p1`/`p2`/`p3` bilangan = jumlah temuan tiap severity; `verdict` "
+                        "turunan: `BLOCKED` bila ada P1, `WARNING` bila ada P2, selain itu `PASS`"),
+        ("temuan", "heading `### [P<severity>-<n>] <judul>`, `<n>` berurutan dari 1 per severity"),
+        ("temuan", "tepat satu baris `> Status: ` + salah satu: " + " | ".join(f"`{s}`" for s in STATUS_ENUM)),
+        ("temuan", "jangkar `- **Location**: `<path>:<baris>`` (rentang `<baris>-<baris>` sah)"),
+        ("summary", "`## Summary` memuat `- Overall Status: <verdict turunan>` dan "
+                    "`- Total Findings: <n> (<a> P1, <b> P2, <c> P3)`"),
+        ("--only-status-changed", "berkas sudah ter-commit dan diff terhadap `HEAD` hanya mengubah baris `> Status:`"),
+    ]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Validator berkas audit frontenddev/reviews/")
-    parser.add_argument("--path", required=True)
+    parser.add_argument("--rules", action="store_true",
+                        help="cetak tabel aturan dari konstanta skrip lalu keluar (tanpa --path)")
+    parser.add_argument("--json", action="store_true", help="hanya untuk --rules: keluaran JSON")
+    parser.add_argument("--path", default=None)
     parser.add_argument("--only-status-changed", action="store_true")
     parser.add_argument("--root", default=None)
     args = parser.parse_args()
+    if args.rules:
+        emit_rules("validate_audit.py", rules(), args.json)
+        sys.exit(0)
+    if not args.path:
+        parser.error("--path wajib (kecuali bersama --rules)")
     root = Path(args.root).resolve() if args.root else find_repo_root()
     path = (root / args.path) if not Path(args.path).is_absolute() else Path(args.path)
     if not path.is_file():

@@ -514,6 +514,21 @@ def read_status(path: Path, field: str = "status") -> str:
     return value.strip() if isinstance(value, str) else ""
 
 
+def emit_rules(script: str, rules: List[Tuple[str, str]], as_json: bool) -> None:
+    """Cetak tabel aturan sebuah validator (`--rules`, 47 V13).
+
+    Tiap validator menyusun daftarnya dari konstanta yang juga dipakai pemeriksaannya, supaya penulis dokumen
+    membaca aturan dari keluaran skrip — bukan dari kode skrip, dan bukan dari prosa yang bisa tertinggal.
+    """
+    if as_json:
+        print(json.dumps({"script": script, "rules": [{"id": i, "rule": r} for i, r in rules]},
+                         ensure_ascii=False, indent=2))
+        return
+    print(f"ATURAN {script} — dibaca dari konstanta skrip")
+    for rid, rule in rules:
+        print(f"- [{rid}] {rule}")
+
+
 def newline_of(path: Path) -> str:
     r"""Gaya line ending mayoritas berkas: `\r\n` atau `\n` (default untuk berkas baru)."""
     try:
