@@ -3,11 +3,15 @@
 
 Skrip ini menghasilkan **kandidat**, bukan temuan: graf impor antar modul, siklus, berkas besar, nama yang
 menyimpang dari mayoritas folder lapisannya, nama berbahasa Indonesia, controller tanpa logika, kode dan ekspresi
-keputusan berulang, serta tanda profil basi. Yang memutuskan kandidat mana yang benar-benar masalah adalah model sesudah membuka kodenya.
+keputusan berulang, berkas tanpa pengimpor, berkas selayer antar fitur yang mirip beserta anggotanya yang menyimpang
+(Langkah 47), serta tanda profil basi. Yang memutuskan kandidat mana yang benar-benar masalah adalah model sesudah
+membuka kodenya.
 
 Batas yang diakui: impor dibaca dari teks, bukan dari compiler. Specifier lokal yang tidak dapat diselesaikan dan
 `import()` berargumen dinamis didaftar di `unresolved`/`dynamic_imports` — graf dengan banyak entri itu tidak lengkap.
 Penjaga batas dibaca dari `package.json` dan konfigurasi lint repo; konfigurasi bersama dari paket lain tidak terbaca.
+Kemiripan antar fitur dihitung dari baris kode sesudah nama fitur diganti `ENTITY`: entitas yang namanya berbeda dari
+nama folder fiturnya tetap terbaca berbeda, dan kelompok dibentuk berantai sehingga anggota di ujungnya bisa berperan lain.
 
 - `--path <dir>`  — source root yang diukur (default: `source_root` profil, lalu `src`, lalu root repo).
 - `--limit <n>`   — baris per daftar pada keluaran teks (default 15); jumlah total selalu dicetak. `--json` utuh.
@@ -276,6 +280,36 @@ def config_aliases(app_root: Path) -> Dict[str, List[Path]]:
     return result
 
 
+def package_imports(app_root: Path) -> Dict[str, List[Path]]:
+    """Subpath imports Node (`imports` di `package.json`, 47 V17): `"#lib/*": "./src/lib/*"`.
+
+    Nilainya boleh string, larik, atau objek bersyarat (`{"types": …, "default": …}`); semua target lokal dicoba.
+    """
+    data = read_jsonc(app_root / "package.json").get("imports")
+    result: Dict[str, List[Path]] = {}
+
+    def targets(value: Any) -> List[str]:
+        if isinstance(value, str):
+            return [value]
+        if isinstance(value, list):
+            return [t for item in value for t in targets(item)]
+        if isinstance(value, dict):
+            return [t for item in value.values() for t in targets(item)]
+        return []
+
+    for key, value in (data.items() if isinstance(data, dict) else ()):
+        if not isinstance(key, str) or not key.startswith("#"):
+            continue
+        paths: List[Path] = []
+        for target in targets(value):
+            path = Path(os.path.normpath(app_root / target))
+            if target.startswith(".") and path not in paths:
+                paths.append(path)
+        if paths:
+            result[key] = paths
+    return result
+
+
 def workspace_packages(root: Path, files: Iterable[str]) -> Dict[str, Path]:
     """Nama paket monorepo → direktorinya."""
     result: Dict[str, Path] = {}
@@ -295,6 +329,8 @@ class Resolver:
             for key, value in tsconfig_paths(app_root / name).items():
                 aliases.setdefault(key, value)
         for key, value in config_aliases(app_root).items():
+            aliases.setdefault(key, value)
+        for key, value in package_imports(app_root).items():
             aliases.setdefault(key, value)
         if (source_root / "lib").is_dir():
             aliases.setdefault("$lib", [source_root / "lib"])
@@ -795,14 +831,20 @@ def read_profile(root: Path) -> Dict[str, Any]:
 
 
 PROFILE_EVIDENCE = ("structure.md", "layer-adoption.md", "invariants.md", "surface-map.md")
-_EVIDENCE = re.compile(r"`(?P<path>[^`\s<>*{}#]+/[^`\s<>*{}#/]+\.(?:ts|tsx|js|jsx|svelte|css))(?:#[^`]*|:\d+(?:-\d+)?)?`")
+_EVIDENCE = re.compile(r"`(?P<path>[^`\s<>*{}#]+/[^`\s<>*{}#/]+\.(?:ts|tsx|js|jsx|svelte|css))"
+                       r"(?:#(?P<symbol>[^`]*)|:\d+(?:-\d+)?)?`")
+_FEATURE_COUNT = re.compile(r"(?<![\w.])(\d+)\s+(?:fitur|features?)\b", re.IGNORECASE)
 
 
-def profile_staleness(root: Path, features: List[str]) -> Dict[str, List[str]]:
-    """Tanda profil basi (46 L4): fitur di disk yang tidak ada di daftar *Features Path*, dan bukti yang berkasnya hilang.
+def profile_staleness(root: Path, features: List[str]) -> Dict[str, Any]:
+    """Tanda profil basi (46 L4, 47 V14).
 
-    Fitur hanya dibandingkan bila profil memang merinci namanya (sedikitnya separuh fitur di disk disebut); profil yang
-    menulis "33 fitur" lalu mencontohkan dua nama tidak dituduh.
+    - `unlisted_features`: fitur di disk yang tidak ada di daftar *Features Path*. Hanya dibandingkan bila profil memang
+      merinci namanya (sedikitnya separuh fitur di disk disebut).
+    - `feature_count`: profil menulis jumlahnya ("33 fitur") dan jumlah di disk berbeda — tanda yang tetap menyala pada
+      profil yang tidak merinci nama.
+    - `missing_evidence`: bukti yang berkasnya hilang. `missing_symbols`: bukti `path#simbol` yang berkasnya masih ada
+      tetapi simbolnya tidak lagi muncul di dalamnya.
     """
     texts = {}
     for name in PROFILE_EVIDENCE:
@@ -811,23 +853,45 @@ def profile_staleness(root: Path, features: List[str]) -> Dict[str, List[str]]:
         except (OSError, UnicodeDecodeError):
             continue
     listed: Set[str] = set()
+    written: Optional[int] = None
     inside = False
     for line in texts.get("structure.md", "").splitlines():
         if re.match(r"(?:- |#)", line):
             inside = "**Features Path**" in line
         if inside:
             listed.update(re.findall(r"`([\w-]+)/?`", line))
+            count = _FEATURE_COUNT.search(line)
+            if count and written is None:
+                written = int(count.group(1))
     itemized = 2 * sum(f in listed for f in features) >= len(features)
     dead: List[str] = []
+    gone: List[str] = []
     for name, text in texts.items():
         for m in _EVIDENCE.finditer(text):
             path = m.group("path").lstrip("/")
             # Hanya jalur dari root repo yang dapat dipastikan; `components/x.svelte` bisa relatif terhadap apa saja.
-            if (root / path.split("/", 1)[0]).is_dir() and not (root / path).exists():
+            if not (root / path.split("/", 1)[0]).is_dir():
+                continue
+            if not (root / path).exists():
                 entry = f"{name}: `{path}`"
                 if entry not in dead:
                     dead.append(entry)
-    return {"unlisted_features": [f for f in features if f not in listed] if itemized else [], "missing_evidence": dead}
+                continue
+            symbol = re.search(_IDENT, m.group("symbol") or "")
+            if not symbol or len(symbol.group(0)) < 3 or re.fullmatch(r"L\d+", symbol.group(0)):
+                continue
+            try:
+                body = (root / path).read_text(encoding="utf-8-sig")
+            except (OSError, UnicodeDecodeError):
+                continue
+            if not re.search(rf"(?<![\w$]){re.escape(symbol.group(0))}(?![\w$])", body):
+                entry = f"{name}: `{path}#{symbol.group(0)}`"
+                if entry not in gone:
+                    gone.append(entry)
+    count = ({"profile": written, "disk": len(features)}
+             if features and written is not None and written != len(features) else None)
+    return {"unlisted_features": [f for f in features if f not in listed] if itemized else [], "feature_count": count,
+            "missing_evidence": dead, "missing_symbols": gone}
 
 
 def boundary_rules(root: Path, app_root: Path) -> List[str]:
@@ -855,6 +919,181 @@ def boundary_rules(root: Path, app_root: Path) -> List[str]:
                 if label not in found:
                     found.append(label)
     return found
+
+
+# --- Konsistensi antar fitur (47 V16) -------------------------------------------------------------
+
+SIMILAR = 0.6                # dua berkas selayer dianggap satu pola
+NEAR_COPY = 0.8              # nyaris salinan: kandidat ekstraksi
+MIN_LAYER_LINES = 8          # pembungkus tipis mirip karena pendek, bukan karena disalin
+MIN_FEATURES = 3             # pola baru berarti bila dipakai sedikitnya tiga fitur; dua fitur hanya bila nyaris salinan
+GAP_FEATURES = 4             # lapisan mayoritas baru dinilai pada repo ber-fitur cukup
+GAP_SHARE = 0.75
+_IMPORT_LINE = re.compile(r"(?:import|export)\b[^=(]*\bfrom\b|import\b")
+
+
+def feature_home(parts: Tuple[str, ...]) -> Tuple[str, Tuple[str, ...]]:
+    """`(fitur, sisa path di dalam folder fitur)`; fitur kosong bila berkas bukan di folder fitur."""
+    if parts[:1] == ("packages",) and len(parts) > 2:
+        m = DOMAIN_PACKAGE.match(parts[1])
+        rest = parts[2:]
+        return (m.group("name"), rest[1:] if rest[:1] == ("src",) and len(rest) > 1 else rest) if m else ("", ())
+    for i, part in enumerate(parts[:-1]):
+        if part in FEATURE_DIRS and i + 1 < len(parts) - 1:
+            return parts[i + 1], parts[i + 2:]
+    return "", ()
+
+
+def entity_pattern(feature: str) -> "re.Pattern[str]":
+    """Nama fitur dalam semua ejaan kode: `purchase-orders` → `purchaseOrder`, `PurchaseOrders`, `PURCHASE_ORDER`."""
+    words = [w.lower() for w in split_words(feature.replace("-", " ").replace("_", " ")) if w] or [feature.lower()]
+    last = singular(words[-1])
+    tail = re.escape(last[:-1]) + "(?:y|ies)" if last.endswith("y") and len(last) > 2 else re.escape(last) + "(?:e?s)?"
+    return re.compile("[-_ ]?".join([re.escape(w) for w in words[:-1]] + [tail]), re.IGNORECASE)
+
+
+def layer_key(rest: Tuple[str, ...]) -> str:
+    """Lapisan sebuah berkas di dalam fitur: folder pertamanya dan suffix perannya (`controllers/*.controller`)."""
+    name = rest[-1]
+    _, prefix, suffix = file_signature(name)
+    ext = next((e for e in CODE_EXT if name.endswith(e)), "")
+    folder = rest[0] if len(rest) > 1 else ""
+    return f"{folder}/{prefix + '*' if prefix else '*'}{suffix}{'.svelte' if ext == '.svelte' else ''}".lstrip("/")
+
+
+def consistency(modules: "Modules", lines: Dict[str, List[Tuple[int, str]]]) -> Dict[str, Any]:
+    """Berkas selayer antar fitur yang nyaris sama, dan di mana anggotanya menyimpang dari mayoritas.
+
+    Nama fitur dinormalkan ke `ENTITY` lebih dulu, sehingga `orderController` dan `productController` terbaca sama.
+    Yang dilaporkan tiga hal: kelompok berkas mirip (pola yang ditulis berulang per fitur), anggota kelompok yang tidak
+    memuat baris milik mayoritas (perilaku yang ada di kebanyakan fitur tetapi tidak di sini), dan folder lapisan yang
+    dimiliki hampir semua fitur tetapi absen di sebagian.
+    """
+    homes: Dict[str, Tuple[str, Tuple[str, ...]]] = {}
+    for rel in lines:
+        feature, rest = feature_home(modules.parts(rel))
+        if feature and rest:
+            homes[rel] = (feature, rest)
+    features = sorted({f for f, _ in homes.values()})
+    patterns = {f: entity_pattern(f) for f in features}
+    body: Dict[str, List[Tuple[int, str, str]]] = {}       # (nomor baris, baris ternormal, baris asli)
+    bags: Dict[str, Counter] = {}
+    groups: Dict[str, List[str]] = defaultdict(list)
+    for rel, (feature, rest) in homes.items():
+        own = [(n, patterns[feature].sub("ENTITY", l), l) for n, l in lines[rel] if not _IMPORT_LINE.match(l)]
+        if len(own) < MIN_LAYER_LINES:
+            continue
+        body[rel], bags[rel] = own, Counter(l for _, l, _ in own)
+        groups[layer_key(rest)].append(rel)
+
+    similar: List[Dict[str, Any]] = []
+    for layer, members in sorted(groups.items()):
+        if len({homes[m][0] for m in members}) < 2:
+            continue
+        parent = {m: m for m in members}
+
+        def find(x: str) -> str:
+            while parent[x] != x:
+                parent[x] = parent[parent[x]]
+                x = parent[x]
+            return x
+
+        scores: Dict[Tuple[str, str], float] = {}
+        ordered = sorted(members, key=lambda m: len(body[m]))
+        for i, a in enumerate(ordered):
+            for b in ordered[i + 1:]:
+                if len(body[a]) < SIMILAR * len(body[b]):
+                    break                      # terurut panjang: sisanya makin jauh
+                if homes[a][0] == homes[b][0]:
+                    continue
+                score = sum((bags[a] & bags[b]).values()) / len(body[b])
+                if score >= SIMILAR:
+                    scores[(a, b)] = score
+                    parent[find(a)] = find(b)
+        clusters: Dict[str, List[str]] = defaultdict(list)
+        for m in members:
+            clusters[find(m)].append(m)
+        for cluster in clusters.values():
+            owners = sorted({homes[m][0] for m in cluster})
+            inside = set(cluster)
+            inner = [v for (a, b), v in scores.items() if a in inside and b in inside]
+            average = sum(inner) / len(inner) if inner else 0.0
+            if len(owners) < 2 or (len(owners) < MIN_FEATURES and average < NEAR_COPY):
+                continue
+            cluster = sorted(cluster)
+            # Baris milik mayoritas: dimiliki semua anggota kecuali segelintir (satu, atau seperlima kelompok besar).
+            need = len(cluster) - max(1, len(cluster) // 5)
+            seen: Dict[str, List[str]] = defaultdict(list)
+            for m in cluster:
+                for line in bags[m]:
+                    seen[line].append(m)
+            divergent = []
+            for m in cluster if len(cluster) >= 3 else ():          # dua anggota tidak punya mayoritas
+                missing = [line for line, holders in seen.items()
+                           if need <= len(holders) < len(cluster) and m not in holders
+                           and len(line) >= 12 and not _BOILERPLATE.match(line)]
+                if not missing:
+                    continue
+                sample = max(missing, key=lambda line: (len(seen[line]), len(line)))
+                holder = seen[sample][0]
+                number, original = next((n, raw) for n, l, raw in body[holder] if l == sample)
+                divergent.append({"file": m, "missing": len(missing), "sample": original[:140],
+                                  "seen_at": f"{holder}:{number}"})
+            similar.append({"layer": layer, "features": owners, "files": cluster, "similarity": round(average, 2),
+                            "divergent": sorted(divergent, key=lambda d: (-d["missing"], d["file"]))})
+    similar.sort(key=lambda c: (-len(c["files"]), -c["similarity"], c["layer"]))
+
+    gaps: List[Dict[str, Any]] = []
+    if len(features) >= GAP_FEATURES:
+        owners_of: Dict[str, Set[str]] = defaultdict(set)
+        for feature, rest in homes.values():
+            if len(rest) > 1:
+                owners_of[rest[0]].add(feature)
+        for folder, have in sorted(owners_of.items()):
+            if GAP_SHARE * len(features) <= len(have) < len(features):
+                gaps.append({"layer": folder, "have": len(have), "of": len(features),
+                             "missing": [f for f in features if f not in have]})
+    return {"similar_layers": similar, "layer_gaps": gaps}
+
+
+# --- Berkas tanpa pengimpor (47 V19) --------------------------------------------------------------
+
+ENTRY_FILE = re.compile(r"(?:^|/)(?:main|hooks(?:\.server|\.client)?|service-worker|middleware|instrumentation(?:-client)?"
+                        r"|proxy|setupTests|vitest\.setup|reportWebVitals)\.[a-z.]+$|\.config\.[a-z]+$|(?:^|/)lib/index\.[a-z]+$")
+_GLOB_IMPORT = re.compile(r"import\.meta\.glob(?:Eager)?\(\s*\[?\s*['\"]([^'\"*\n]*)")
+_URL_IMPORT = re.compile(r"new URL\(\s*['\"](\.[^'\"\n]+)['\"]\s*,\s*import\.meta\.url")
+UNRESOLVED_SHARE = 0.05      # ambang yang sama dengan "graf tidak lengkap" di SKILL Phase 0
+
+
+def orphan_files(root: Path, masked: Dict[str, str], zones: Dict[str, str], edges: List["Edge"], resolver: "Resolver",
+                 test_files: List[str], counts: Dict[str, int], stack: str) -> List[Dict[str, Any]]:
+    """Berkas dalam cakupan yang tidak diimpor berkas non-test mana pun — sisa template, kode mati, atau entri yang
+    dimuat framework. Zona `routes` (cangkang aplikasi dan berkas rute), berkas entri/konfigurasi, dan berkas di bawah
+    pola `import.meta.glob` tidak dihitung. Yang hanya diimpor test dilaporkan beserta test-nya.
+    """
+    imported = {e.target for e in edges}
+    globbed: List[str] = []
+    for rel, code in masked.items():
+        for m in _URL_IMPORT.finditer(code):                       # worker: `new URL('./x.ts', import.meta.url)`
+            imported.add(resolver.resolve(rel, m.group(1))[1])
+        for m in _GLOB_IMPORT.finditer(code):
+            base = os.path.normpath(os.path.join(os.path.dirname(rel), m.group(1)))
+            globbed.append(base.rstrip("/") + "/")
+    by_test: Dict[str, List[str]] = defaultdict(list)
+    for rel in test_files:
+        try:
+            refs, _ = parse_imports(mask((root / rel).read_text(encoding="utf-8-sig")))
+        except (OSError, UnicodeDecodeError):
+            continue
+        for ref in refs:
+            verdict, target = resolver.resolve(rel, ref.spec)
+            if verdict == "local" and target in masked and rel not in by_test[target]:
+                by_test[target].append(rel)
+    skipped = ("routes", "pages") if stack == "nextjs" else ("routes",)
+    return [{"file": rel, "lines": counts[rel], "tests": by_test.get(rel, [])[:3]}
+            for rel in sorted(masked)
+            if rel not in imported and zones[rel] not in skipped and not ENTRY_FILE.search(rel)
+            and not any(rel.startswith(g) for g in globbed)]
 
 
 def suggest_scale(features: int, apps: int, composers: int, files: int) -> Tuple[str, str]:
@@ -976,11 +1215,14 @@ def measure(root: Path, path: str = "") -> Dict[str, Any]:
                     if isinstance(data.get(field), dict) for name in data[field]}
     windows = code_windows(lines)
     blocks = duplicate_blocks(windows)
+    stack = profile.get("stack") if isinstance(profile.get("stack"), str) else ""
+    measured = set(files)
+    orphans = orphan_files(root, masked, zones, edges, resolver, [f for f in in_scope if f not in measured], counts, stack)
     scale, reason = suggest_scale(len(modules.features), len(app_dirs), len(composers), len(masked))
     return {
         "status": "MEASURED",
         "source_root": source_rel,
-        "stack": profile.get("stack") if isinstance(profile.get("stack"), str) else "",
+        "stack": stack,
         "coverage": {"files": len(masked), "test_files_skipped": len(in_scope) - len(files), "imports": imports,
                      "unresolved": unresolved, "dynamic_imports": dynamic, "unreadable": unreadable},
         "shape": {"features": modules.features, "apps": sorted(app_dirs), "zones": dict(Counter(
@@ -1006,7 +1248,10 @@ def measure(root: Path, path: str = "") -> Dict[str, Any]:
         "responsibility": {"large_or_composing": large},
         "simplicity": {"thin_controllers": thin, "repeated_functions": repeated_functions(bare),
                        "duplicate_blocks": blocks, "duplicate_pairs": duplicate_pairs(windows, blocks),
-                       "repeated_decisions": repeated_decisions(lines)},
+                       "repeated_decisions": repeated_decisions(lines), "orphans": orphans,
+                       # Impor yang tak terselesaikan bisa saja menunjuk berkas "tanpa pengimpor".
+                       "orphans_reliable": len(unresolved) <= UNRESOLVED_SHARE * imports},
+        "consistency": consistency(modules, lines),
     }
 
 
@@ -1023,12 +1268,16 @@ def format_text(data: Dict[str, Any], limit: int) -> str:
            f"alat penjaga batas: {', '.join(shape['boundary_tools']) or 'tidak terdeteksi'}"]
 
     stale = data["profile"]
-    if stale["unlisted_features"] or stale["missing_evidence"]:
-        facts = ([f"fitur belum tercatat di `structure.md`: {', '.join(stale['unlisted_features'])}"]
-                 if stale["unlisted_features"] else [])
-        facts += [f"{len(stale['missing_evidence'])} bukti menunjuk berkas yang tidak ada ("
-                  + ", ".join(stale["missing_evidence"][:5]) + (", …" if len(stale["missing_evidence"]) > 5 else "") + ")"] \
-            if stale["missing_evidence"] else []
+    facts = ([f"fitur belum tercatat di `structure.md`: {', '.join(stale['unlisted_features'])}"]
+             if stale["unlisted_features"] else [])
+    if stale["feature_count"]:
+        facts.append(f"`structure.md` menulis {stale['feature_count']['profile']} fitur, di disk "
+                     f"{stale['feature_count']['disk']}")
+    for key, what in (("missing_evidence", "berkas yang tidak ada"), ("missing_symbols", "simbol yang tidak ada lagi")):
+        if stale[key]:
+            facts.append(f"{len(stale[key])} bukti menunjuk {what} (" + ", ".join(stale[key][:5])
+                         + (", …" if len(stale[key]) > 5 else "") + ")")
+    if facts:
         out.append(f"PROFIL BASI: {'; '.join(facts)}")
 
     def section(title: str, rows: List[str]) -> None:
@@ -1072,6 +1321,25 @@ def format_text(data: Dict[str, Any], limit: int) -> str:
     section("Ekspresi keputusan berulang di ≥ 3 berkas", [
         f"{len(d['places'])} tempat: `{d['sample'][:140].replace('`', '')}` · {', '.join(f'`{p}`' for p in d['places'][:5])}"
         + (f" +{len(d['places']) - 5}" if len(d["places"]) > 5 else "") for d in simple["repeated_decisions"]])
+    section("Berkas tanpa pengimpor" + ("" if simple["orphans_reliable"] else
+                                         " — impor tak terselesaikan tinggi, periksa alias lebih dulu"), [
+        f"`{o['file']}` — {o['lines']} baris kode"
+        + (f" · hanya diimpor test: {', '.join(f'`{t}`' for t in o['tests'])}" if o["tests"] else "")
+        for o in simple["orphans"]])
+    same = data["consistency"]
+    section("Lapisan serupa antar fitur", [
+        f"`{c['layer']}` · {len(c['features'])} fitur · rata-rata {round(c['similarity'] * 100)}% sama"
+        + (" · NYARIS SALINAN" if c["similarity"] >= NEAR_COPY else "") + " · "
+        + ", ".join(f"`{f}`" for f in c["files"][:4]) + (f" +{len(c['files']) - 4}" if len(c["files"]) > 4 else "")
+        for c in same["similar_layers"]])
+    section("Anggota yang menyimpang dari pola mayoritas", [
+        f"`{d['file']}` tanpa {d['missing']} baris yang dimiliki mayoritas `{c['layer']}`, mis. "
+        f"`{d['sample'].replace('`', '')}` (`{d['seen_at']}`)"
+        for c, d in sorted(((c, d) for c in same["similar_layers"] for d in c["divergent"]),
+                           key=lambda cd: (-cd[1]["missing"], cd[1]["file"]))])
+    section("Lapisan mayoritas yang absen", [
+        f"`{g['layer']}/` ada di {g['have']} dari {g['of']} fitur · absen: {', '.join(g['missing'])}"
+        for g in same["layer_gaps"]])
     section("Impor tak terselesaikan", cov["unresolved"])
     if cov["unreadable"]:
         section("Berkas bukan UTF-8", cov["unreadable"])

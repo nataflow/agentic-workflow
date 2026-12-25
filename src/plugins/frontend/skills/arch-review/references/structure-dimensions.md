@@ -1,4 +1,4 @@
-# Lima Dimensi Audit Struktur
+# Enam Dimensi Audit Struktur
 
 Katalog penilaian `frontend:arch-review`. Tiap dimensi menyebut kandidat yang diukur `measure_structure.py`, yang membuatnya menjadi temuan, dan yang sering salah dituduh. Standar skala dan penamaannya sendiri berumah di `../../contract/references/layer-patterns.md` bagian 4 dan 5; dimensi per baris kode milik `frontend:review`.
 
@@ -62,12 +62,14 @@ Hanya dua prinsip SOLID yang dinilai. OCP, LSP, dan ISP jarang menghasilkan temu
 
 ## 5. Kesederhanaan (`simplicity`)
 
-**Kandidat**: `Controller tanpa logika`, `Fungsi bernama sama di ≥ 3 berkas`, `Blok kode berulang di ≥ 3 berkas`, `Pasangan berkas dengan ≥ 25 baris identik`, `Ekspresi keputusan berulang di ≥ 3 berkas`.
+**Kandidat**: `Controller tanpa logika`, `Fungsi bernama sama di ≥ 3 berkas`, `Blok kode berulang di ≥ 3 berkas`, `Pasangan berkas dengan ≥ 25 baris identik`, `Ekspresi keputusan berulang di ≥ 3 berkas`, `Berkas tanpa pengimpor`.
 
 - **KISS** — temuan bila lapisan atau abstraksi hanya meneruskan nilai dan tidak ada konsumen yang membutuhkannya. Controller penerus yang diwajibkan profil bukan temuan.
 - **DRY** — temuan bila **aturan** yang sama (rumus, ambang, pemetaan status, format uang) hidup di ≥3 tempat sehingga dapat berbeda diam-diam. Uji dengan satu pertanyaan: bila aturan ini berubah, apakah semua salinan wajib ikut berubah? Tidak → bukan duplikasi.
 
-**Bukan temuan**: kerangka halaman, dialog, atau daftar yang mirip bentuknya tetapi akan berkembang sendiri-sendiri; ditulis P3 hanya bila komponen bersama yang cocok sudah ada di repo.
+- **Kode mati** — temuan P3 bila berkas tidak diimpor berkas non-test mana pun dan tidak dimuat dengan cara lain. Sebelum menuduh, cari nama berkasnya sebagai teks (konfigurasi build, `exports`/`bin` di `package.json`, HTML, impor dinamis berpola). Sisa template (komponen bawaan generator yang tidak dipakai) dikumpulkan menjadi satu temuan. `hanya diimpor test` berarti kode yang hidup hanya untuk test-nya. Judul bercatatan `impor tak terselesaikan tinggi` → daftar ini tidak dapat dipercaya sebelum aliasnya terbaca.
+
+**Bukan temuan**: kerangka halaman, dialog, atau daftar yang mirip bentuknya tetapi akan berkembang sendiri-sendiri; ditulis P3 hanya bila komponen bersama yang cocok sudah ada di repo. Barrel `index.ts` yang ditetapkan profil sebagai API publik bukan kode mati walau belum punya pengimpor.
 
 **Membaca kandidat duplikasi:**
 - *Pasangan berkas*: cari salinan ketiga yang sudah berbeda (berkas berperan sama di fitur lain). Perbedaannya sering perbaikan yang tidak ikut disalin, dan itulah temuannya. Dua salinan tanpa yang ketiga tidak memenuhi ambang DRY, kecuali perbedaannya sudah menjadi cacat.
@@ -86,12 +88,33 @@ Hanya dua prinsip SOLID yang dinilai. OCP, LSP, dan ISP jarang menghasilkan temu
 
 KISS dan DRY dapat bertentangan. Bila menggabungkan menuntut parameter `mode` atau cabang per pemanggil, duplikasi lebih murah.
 
+## 6. Konsistensi Antar Fitur (`consistency`)
+
+**Kandidat**: `Lapisan serupa antar fitur`, `Anggota yang menyimpang dari pola mayoritas`, `Lapisan mayoritas yang absen`.
+
+Skrip mengganti nama fitur dengan `ENTITY`, lalu mengelompokkan berkas selayer (folder dan suffix peran sama) dari fitur berbeda yang ≥ 60% barisnya sama. Yang dinilai: fitur yang mengerjakan hal yang sama, apakah mengerjakannya dengan cara yang sama. Dimensi 5 bertanya "apakah aturan ini disalin"; dimensi ini bertanya "apakah salinannya masih berperilaku sama".
+
+**Temuan bila:**
+- Anggota kelompok tidak memuat perilaku yang dimiliki mayoritas (penanganan galat, halaman di luar rentang, reset filter, status memuat) dan tidak ada alasan domain: layar yang serupa berperilaku berbeda → P2. Buka berkas penyimpang dan satu anggota mayoritas (`seen_at`) berdampingan; temuan menyebut **perilakunya**, bukan barisnya, dan satu perilaku yang hilang di beberapa fitur adalah satu temuan.
+- Fitur berperan sama tetapi tidak masuk kelompok mana pun: lapisannya ditulis dengan cara sendiri. Temuan bila caranya menyalahi pola yang dicatat profil; selain itu P3.
+- Lapisan mayoritas absen di sebuah fitur dan pekerjaannya pindah ke lapisan lain (mis. tanpa `view-model/`, pemetaan ditulis di komponen) → P2 bila melanggar adopsi layer profil, selain itu P3.
+- Kelompok `NYARIS SALINAN` (≥ 80%) yang bagian samanya adalah aturan → dinilai sebagai DRY di dimensi 5 dan dilaporkan sekali, di sana.
+
+**Bukan temuan:**
+- Pengecualian yang dicatat profil (fitur bukan acuan, fitur tanpa lapisan tertentu).
+- Perbedaan dari domain: fitur tanpa paginasi tidak membutuhkan pengelola halaman.
+- Baris yang berbeda hanya karena nama: entitas yang namanya berbeda dari nama folder fiturnya tidak ternormalkan skrip.
+- Anggota di ujung rantai kemiripan yang ternyata berperan lain (detail di kelompok daftar). Pastikan perannya sama sebelum menilai.
+- Kelompok yang seragam: kemiripan tinggi tanpa penyimpang adalah tanda konvensi dipatuhi.
+
+**Arah perbaikan**: samakan perilakunya lebih dulu, satu perbaikan kecil per fitur. Ekstraksi ke kode bersama adalah keputusan terpisah yang tunduk pada peringatan KISS/DRY dimensi 5.
+
 ---
 
-## 6. Severity
+## 7. Severity
 
 | Level | Kriteria | Tindak lanjut |
 |---|---|---|
 | **P1** | melanggar `invariants.md` profil | wajib diperbaiki |
-| **P2** | fitur saling impor `runtime`, siklus berkas, `shared` mengimpor fitur, SRP/DIP berbiaya nyata, aturan terduplikasi ≥3 tempat, konsep bernama ganda | ajukan lewat `frontend:lead` |
-| **P3** | nama berbahasa Indonesia, pola nama menyimpang, saran atas keputusan profil, alat penjaga batas belum ada, lapisan penerus | opsional |
+| **P2** | fitur saling impor `runtime`, siklus berkas, `shared` mengimpor fitur, SRP/DIP berbiaya nyata, aturan terduplikasi ≥3 tempat, konsep bernama ganda, perilaku berbeda antar fitur selayer tanpa alasan domain | ajukan lewat `frontend:lead` |
+| **P3** | nama berbahasa Indonesia, pola nama menyimpang, saran atas keputusan profil, alat penjaga batas belum ada, lapisan penerus, berkas tanpa pengimpor, lapisan ditulis dengan cara sendiri | opsional |

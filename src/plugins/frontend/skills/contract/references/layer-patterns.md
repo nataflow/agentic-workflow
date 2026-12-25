@@ -93,6 +93,8 @@ Arah impor di semua skala: `rute → (pages) → features → shared`. `shared/`
 
 **Impor antar fitur.** Kode baru tidak mengimpor kode `runtime` fitur lain. Yang boleh: tipe, query key untuk invalidasi, dan fondasi sesi/izin. Layar yang menggabungkan beberapa fitur dirangkai di lapisan penggabung; util dan pembuat URL yang dipakai lintas fitur tinggal di `shared/`. Repo yang sudah saling impor tidak dirombak sebagai efek samping satu fitur: ikuti polanya, catat di *Decisions Not Taken*, dan ajukan perapiannya sebagai kerja terpisah.
 
+**Keseragaman antar fitur.** Lapisan yang berperan sama di fitur berbeda (controller daftar, query, view-model) berperilaku sama: fitur baru meniru fitur acuan yang dicatat `structure.md`, termasuk penanganan galat, keadaan kosong, dan halaman di luar rentang. Menyimpang dari acuan adalah keputusan beralasan domain yang dicatat di *Decisions Not Taken*, bukan kebetulan penulisan.
+
 **Letak lapisan penggabung.** `src/pages/` (SPA Vite), `src/lib/pages/` (SvelteKit), `src/screens/` (React Native). Di Next.js **dilarang** `src/pages/` atau `pages/`: nama itu dibaca sebagai Pages Router; pakai `src/views/`. Folder ini berbeda dari `features/<feat>/pages/`, yang berisi layar milik satu fitur.
 
 **Kapan Controller dibutuhkan** — salah satu cukup: state yang saling memengaruhi (filter, pagination, modal), lebih dari satu query atau mutasi, atau logika yang perlu diuji tanpa render. Tanpa itu, komponen halaman (bukan komponen anak dan bukan berkas rute) boleh memanggil API layer dan View-Model langsung. View-Model dan API layer tidak pernah dihilangkan. Repo yang profilnya mewajibkan Controller di semua layar tetap mengikutinya.

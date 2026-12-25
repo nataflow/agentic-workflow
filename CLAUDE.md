@@ -142,7 +142,13 @@ skeletons), `dispatcher/` (prompts used to dispatch subagents), `scripts/`, and 
   `architect/scripts/land_unit.py` lands a unit (`--check`, then scope → format → status → commit) so the main loop
   never scripts that sequence itself, one SC may carry several audit findings of one work package (the cap of 7 is on
   SC, not findings), and `validate_briefs.py`/`validate_task.py`/`validate_audit.py` print their rules with `--rules`
-  from the same constants the checks use.
+  from the same constants the checks use. `arch-review` gains a sixth dimension `consistency`: `measure_structure.py`
+  normalizes feature names to `ENTITY`, clusters same-layer files across features (`similar_layers` with `divergent`
+  members that lack majority lines, `layer_gaps`), lists `simplicity.orphans` (files nothing imports), resolves Node
+  subpath `imports` from `package.json`, and `PROFIL BASI` also fires on a written feature count that differs from disk
+  and on `path#symbol` evidence whose symbol is gone; the report keeps unopened candidates in `## Kandidat Belum Dibuka`,
+  apart from rejected ones. `profile` Phase 7 (GENERATE/REFRESH) proposes `CLAUDE.md` edits and applies them only after
+  the user agrees, as a separate commit.
   Step 46: boundary guards are read from lint config as well as `package.json`, two-file duplicates and repeated ternary
   rules are candidates, `PROFIL BASI` flags a profile that lags the code (warning, never a FAIL), and one rule sweep
   outside the script's list is mandatory.

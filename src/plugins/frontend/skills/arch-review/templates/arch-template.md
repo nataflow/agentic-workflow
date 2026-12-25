@@ -49,7 +49,10 @@ reviewed_at: <YYYY-MM-DD>
 ## Kandidat yang Gugur
 - <kandidat atau kelompoknya> — <alasan gugur>
 
-## 5 Dimensi
+## Kandidat Belum Dibuka
+- <kandidat atau kelompoknya> — <alasan belum dibuka>
+
+## 6 Dimensi
 | # | Dimensi | Status |
 |---|---|---|
 | 1 | Batas Modul | PASS \| P1 \| P2 \| P3 \| TIDAK DAPAT DIUKUR |
@@ -57,6 +60,7 @@ reviewed_at: <YYYY-MM-DD>
 | 3 | Penamaan | PASS |
 | 4 | Tanggung Jawab | PASS |
 | 5 | Kesederhanaan | PASS |
+| 6 | Konsistensi Antar Fitur | PASS |
 ````
 
 ---
@@ -67,3 +71,5 @@ reviewed_at: <YYYY-MM-DD>
 2. `Cost` wajib. Temuan tanpa biaya yang dapat disebut dibuang.
 3. Status dimensi = severity terberat temuannya. Nol temuan: hapus `## Urutan Perbaikan`.
 4. `## Kandidat yang Gugur` memuat setiap kandidat skrip yang dibuka tetapi tidak menjadi temuan, supaya audit berikutnya tidak menilainya dari nol. Nol kandidat gugur: tulis `- tidak ada`. Heading di seksi ini tidak memakai bentuk `### [P…]`, yang dibaca validator sebagai temuan.
+5. `## Kandidat Belum Dibuka` memuat kandidat skrip yang kodenya **tidak** dibuka (di atas batas 20 berkas, atau dimensinya tidak diminta), beserta alasannya. Kandidat di sini belum dinilai: bukan gugur dan bukan temuan, dan audit berikutnya membukanya lebih dulu. Jumlahnya sama dengan `kandidat belum dibuka` pada baris `Cakupan`. Nol: tulis `- tidak ada`.
+6. Dimensi yang tidak diminta (`dimensions`) ditulis `TIDAK DINILAI`, bukan `PASS`.

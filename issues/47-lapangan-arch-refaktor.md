@@ -108,4 +108,31 @@ Tiap tahap: skrip, tes regresi `@pytest.mark.regression("47 V<n>")`, prosa, `uvx
 
 ## Hasil
 
-Diisi sesudah tahap 3.
+**Status (2026-12-25):** ketiga tahap dikerjakan di branch `feat/frontend-047-lapangan-2612-25`, satu commit per tahap,
+lalu rilis frontend 0.27.0. Suite sesudah tahap 3: 3760 lulus, 5 dilewati; lint 0 FAIL, 0 WARN. Belum push, belum PR,
+belum diuji di lapangan.
+
+Tes regresi: `tests/frontend/test_47_lapangan.py` (V1–V9), `test_47_mekanis.py` (V10–V13), `test_47_arch.py` (V14–V19).
+
+Yang diputuskan saat mengerjakan, di luar keputusan user:
+
+- **`git grep` reviewer tidak dibuka lagi (V7).** Larangannya sengaja (12 J1: `-O` menjalankan pager). Yang berubah
+  hanya pesan tolaknya, yang kini menyebut tool `Grep`.
+- **Check T pada brief mekanis hanya menagih berkas `CREATE` (V10).** Substitusi berulang tidak melahirkan logika baru
+  untuk diuji; berkas baru tetap wajib ber-test.
+- **Galat sinkron `upsert_document: invalid input data` (V8)** berasal dari server nataflow yang menolak tipe dokumen
+  yang belum terdaftar. Plugin hanya menambah petunjuk di pesan galat; pendaftaran tipenya kerja di sisi server.
+- **Ambang dimensi 6 (V16).** Dua berkas selayer satu pola pada ≥ 60% baris sama; kelompok tiga fitur ke atas selalu
+  dilaporkan, kelompok dua fitur hanya bila ≥ 80%. Baris "milik mayoritas" = dimiliki semua anggota kecuali satu (atau
+  seperlima pada kelompok besar). Kelompok dibentuk berantai, jadi anggota di ujungnya bisa berperan lain; katalog
+  menyebutnya sebagai bukan temuan.
+- **`CLAUDE.md` yang belum ada tidak dibuat `profile` (V15)**; laporan hanya menyebut `/init`.
+
+Uji pada repo lapangan (hanya membaca): alias `#lib` nocan `frontend-svelte` turun dari 127 impor tak terselesaikan
+menjadi 0 (V17). Pada keadaan `dashboard` saat audit (`6568a4d`), dimensi 6 mengelompokkan tiga controller daftar (90%
+sama) dan tiga controller detail (81%), dan menyebut `price-group-list` tanpa penanganan halaman di luar rentang —
+kasus yang waktu itu baru ditemukan lewat diskusi manual. `wms-svelte` (822 berkas) terukur dalam ±2 detik: 24 kelompok,
+51 penyimpang, 4 lapisan absen yang semuanya pengecualian tercatat di profil.
+
+Belum dikerjakan: uji lapangan rantai penuh 0.27.0 (segel dan arsip pada taskdir lama, brief mekanis, audit enam
+dimensi), dan pendaftaran tipe dokumen di server nataflow.

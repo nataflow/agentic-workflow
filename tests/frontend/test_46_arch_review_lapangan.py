@@ -146,7 +146,7 @@ FEATURES = {f"src/features/{n}/api/{n}.ts": "export const x = 1;\n" for n in ("a
 def test_fitur_belum_tercatat_dan_bukti_hilang(repo):
     root = repo(FEATURES)
     with_structure(root, "`auth`\n  dan `user`", "Bukti: `src/features/auth/lama.ts#x`, `src/a.ts#a`, `src/<fitur>/x.ts`, `lib/x.ts`.")
-    assert measure(root)["profile"] == {"unlisted_features": ["ghost"],
+    assert measure(root)["profile"] == {"unlisted_features": ["ghost"], "feature_count": None, "missing_symbols": [],
                                         "missing_evidence": ["invariants.md: `src/features/auth/lama.ts`"]}
     text = text_of(root)
     assert "PROFIL BASI: fitur belum tercatat di `structure.md`: ghost; 1 bukti" in text
@@ -156,13 +156,15 @@ def test_fitur_belum_tercatat_dan_bukti_hilang(repo):
 def test_profil_segar_atau_tidak_merinci_tidak_dituduh(repo, listed):
     root = repo(FEATURES)
     with_structure(root, listed)
-    assert measure(root)["profile"] == {"unlisted_features": [], "missing_evidence": []}
+    assert measure(root)["profile"] == {"unlisted_features": [], "feature_count": None, "missing_evidence": [],
+                                        "missing_symbols": []}
     assert "PROFIL BASI" not in text_of(root)
 
 
 def test_path_aplikasi_lain_tidak_dibandingkan_dan_tanpa_profil(repo):
     root = repo({**FEATURES, "web/features/x/api/x.ts": "export const x = 1;\n"})
-    assert measure(root)["profile"] == {"unlisted_features": [], "missing_evidence": []}
+    assert measure(root)["profile"] == {"unlisted_features": [], "feature_count": None, "missing_evidence": [],
+                                        "missing_symbols": []}
     with_structure(root, "`auth`, `user`")
     assert measure(root, "--path", "web")["profile"]["unlisted_features"] == []
 
@@ -186,7 +188,8 @@ def test_template_memuat_kandidat_gugur_dan_tetap_sah(repo):
     for slot, value in {"<PASS | WARNING | BLOCKED>": "WARNING", "p1: <n>": "p1: 0", "p2: <n>": "p2: 1", "p3: <n>": "p3: 0",
                         "<n> (<x> P1, <y> P2, <z> P3)": "1 (0 P1, 1 P2, 0 P3)", "<judul>": "Aturan galat disalin",
                         "`<file:baris>`": "`src/a.ts:1`", "<kandidat atau kelompoknya>": "`toRowUI` di 4 berkas",
-                        "<alasan gugur>": "entitasnya berbeda"}.items():
+                        "<alasan gugur>": "entitasnya berbeda",
+                        "<alasan belum dibuka>": "di atas batas 20 berkas"}.items():
         block = block.replace(slot, value)
     root = repo({})
     rel = "frontenddev/reviews/2612250900-arch-x.md"

@@ -16,7 +16,7 @@
 | `frontend:architect` | skill | Menjalankan brief satu per satu, verifikasi penutup, dan satu review independen | `skills/architect/SKILL.md` |
 | `frontend:report` | skill | Menulis `REPORT.md`, penanda taskdir tuntas | `skills/report/SKILL.md` |
 | `frontend:review` | skill (menu `/`) | Review ad-hoc di luar rantai aktif (lane `REVIEW_AUDIT`) | `skills/review/SKILL.md` |
-| `frontend:arch-review` | skill (menu `/`) | Audit struktur seluruh repo: batas modul, skala, penamaan, SRP/DIP, KISS/DRY (lane `REVIEW_AUDIT`, 45) | `skills/arch-review/SKILL.md` |
+| `frontend:arch-review` | skill (menu `/`) | Audit struktur seluruh repo: batas modul, skala, penamaan, SRP/DIP, KISS/DRY, konsistensi antar fitur (lane `REVIEW_AUDIT`, 45, 47) | `skills/arch-review/SKILL.md` |
 | `frontend:ticket` | skill (menu `/`, bebas gerbang) | Tiket teknis cepat berbukti `path:baris` di `frontenddev/tickets/`, lokal tanpa commit, dicerminkan ke nataflow (43) | `skills/ticket/SKILL.md` |
 | `code-explorer` | agent (sonnet) | Penelusur kode read-only. Mengembalikan bukti `file:baris` | `agents/code-explorer.md` |
 | `contract-reviewer` | agent (sonnet) | Penilai `CONTRACT.md` read-only | `agents/contract-reviewer.md` |
@@ -46,7 +46,7 @@
 | `validate_review.py` | script | Validator `REVIEW.md`. Verdict diturunkan mekanis | `skills/architect/scripts/validate_review.py` |
 | `validate_report.py` | script | Validator `REPORT.md` | `skills/report/scripts/validate_report.py` |
 | `validate_audit.py` | script | Validator berkas audit `frontenddev/reviews/` | `skills/review/scripts/validate_audit.py` |
-| `measure_structure.py` | script | Pengukur graf impor, siklus, penggabung, nama, duplikasi (blok, pasangan berkas, ekspresi keputusan), penjaga batas, dan profil basi. Menghasilkan kandidat, bukan temuan | `skills/arch-review/scripts/measure_structure.py` |
+| `measure_structure.py` | script | Pengukur graf impor (alias `tsconfig`, bundler, dan `imports` `package.json`), siklus, penggabung, nama, duplikasi (blok, pasangan berkas, ekspresi keputusan), berkas tanpa pengimpor, konsistensi antar fitur (lapisan serupa, penyimpang, lapisan absen), penjaga batas, dan profil basi. Menghasilkan kandidat, bukan temuan | `skills/arch-review/scripts/measure_structure.py` |
 | `migrate_profile.py` | script | Memindahkan profil frontend dari lokasi lama `.claude/profile/` | `skills/profile/scripts/migrate_profile.py` |
 | `prettier_ignore.py` | script | Menambah `/frontenddev/docs/` ke `.prettierignore` bila repo memakai Prettier (47) | `skills/profile/scripts/prettier_ignore.py` |
 | `docs_git.py` | script | Penanda ignore `frontenddev/docs/.gitignore`, status, dan migrasi sekali jalan dokumen taskdir yang masih ter-track. Salinan identik dengan `backend` | `skills/_common/docs_git.py` |
@@ -248,7 +248,7 @@ flowchart TD
   6. **Phase 4.** Eksekusi baseline nyata `typecheck`, `lint`, `test`, `build`. Status yang dicatat: `OK`, `FAIL (n errors)`, `UNVERIFIED_ENV_NOT_READY`, atau `TIMEOUT / UNVERIFIED` (lebih dari 5 menit). Keputusan `typecheck-per-brief` juga dicatat di sini.
   7. **Phase 5.** Pastikan baris berjangkar `/.frontenddev/` dan `frontenddev/docs/**/.explore/` berlaku di `.gitignore`, diputuskan dari exit code `git check-ignore`. Baris `.explore/` kini lapis cadangan, karena seluruh `frontenddev/docs/` sudah diabaikan penanda `docs_git.py`. Peringatkan user bila `frontenddev/reviews/` ikut di-ignore. Profile adalah pemilik tunggal baris itu. Butir 5 (47): `prettier_ignore.py --write` menambah `/frontenddev/docs/` ke `.prettierignore` bila repo memakai Prettier.
   8. **Phase 6.** Tulis `index.json` + 9 berkas `.md`. Berkas yang datanya nihil tetap ditulis berisi `tidak terdeteksi`.
-  9. **Phase 7.** Laporan penutupan: gap, drift, dan status baseline.
+  9. **Phase 7.** Laporan penutupan: gap, drift, dan status baseline. Mode GENERATE/REFRESH lalu membandingkan `CLAUDE.md` di root repo dengan profil baru dan menyajikan usulan suntingannya; diterapkan hanya sesudah user memilih *Terapkan*, dalam commit terpisah `docs: sync CLAUDE.md with frontend profile`. `force: true` hanya merincinya di laporan (47 V15).
 - **Subagent yang didispatch**: tidak ada.
 - **Output / artefak**: `.claude/profile/frontenddev/` berisi `index.json`, `stack.md`, `structure.md`, `surface-map.md`, `invariants.md`, `commands.md`, `layer-adoption.md`, `visual.md`, `drift.md`, `manual-notes.md`. Laporan penutupnya `### FRONTEND PROFILE REPORT — …`.
 - **Gerbang & commit**: satu commit atomik yang ikut membawa `.gitignore` kalau Phase 5 menulis ke sana, dan `.prettierignore` kalau `prettier_ignore.py` memvonis `DITULIS`. Subjeknya `docs: init frontend profile`, `docs: refresh frontend profile`, `docs: migrate frontend profile`, atau `docs: patch frontend profile (drift +<n>)`.
@@ -541,11 +541,11 @@ flowchart TD
 - **Prasyarat**: `check_preconditions.py [--path] [--scale] [--write]` harus PASS. Path wajib direktori di dalam repo; tree bersih hanya dituntut `--write`.
 - **Langkah**:
   1. Baca profil, lalu standar `contract/references/layer-patterns.md` bagian 4 (skala, batas modul) dan 5 (penamaan).
-  2. Jalankan `measure_structure.py`. Keluarannya kandidat; impor tak terselesaikan di atas 5% membuat graf tidak lengkap dan wajib disebut. Baris `PROFIL BASI` (fitur belum tercatat, bukti menunjuk berkas hilang) disampaikan beserta saran `frontend:profile` REFRESH, tanpa menghentikan audit (Langkah 46).
+  2. Jalankan `measure_structure.py`. Keluarannya kandidat; impor tak terselesaikan di atas 5% membuat graf tidak lengkap dan wajib disebut. Baris `PROFIL BASI` (fitur belum tercatat, jumlah fitur berbeda dari disk, bukti menunjuk berkas atau simbol yang hilang) disampaikan beserta saran `frontend:profile` REFRESH, tanpa menghentikan audit (Langkah 46).
   3. Konfirmasi skala (`small`/`medium`/`large`) dan penerbitan laporan dalam satu `AskUserQuestion`, masing-masing hanya bila parameternya kosong.
-  4. Buka kode kandidat (maksimal 20 berkas), lalu nilai lima dimensi (`references/structure-dimensions.md`). Ketetapan profil menang atas standar. Lalu satu sapuan aturan di luar daftar skrip (galat, paginasi, format, status, ambang, izin).
+  4. Buka kode kandidat (maksimal 20 berkas), lalu nilai enam dimensi (`references/structure-dimensions.md`); dimensi 6 dinilai berpasangan, berkas penyimpang di samping satu anggota mayoritas kelompoknya (47 V16). Ketetapan profil menang atas standar. Lalu satu sapuan aturan di luar daftar skrip (galat, paginasi, format, status, ambang, izin).
   5. Triase: P1 hanya pelanggaran `invariants.md`; siklus, SRP/DIP, duplikasi aturan, dan konsep bernama ganda P2; penamaan P3. Tiap temuan menyebut biayanya.
-  6. Laporkan lewat chat, atau bila diterbitkan tulis `frontenddev/reviews/<YYMMDDhhmm>-arch-<slug>.md`, jalankan `validate_audit.py`, lalu commit. Kandidat yang gugur ikut dicatat.
+  6. Laporkan lewat chat, atau bila diterbitkan tulis `frontenddev/reviews/<YYMMDDhhmm>-arch-<slug>.md`, jalankan `validate_audit.py`, lalu commit. Kandidat yang gugur ikut dicatat, dan kandidat yang tidak dibuka ditulis di seksi `## Kandidat Belum Dibuka`: belum dinilai, bukan bersih (47 V18).
 - **Subagent yang didispatch**: tidak ada.
 - **Gerbang & commit**: commit `docs(review): audit arch-<slug>`, hanya kalau diterbitkan.
 - **Lanjut ke**: temuan diajukan lewat `frontend:lead` dengan `finding_source <path>`, biasanya lane `REFACTOR_ARCH`.

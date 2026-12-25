@@ -5,7 +5,7 @@ description: Gunakan ketika .claude/profile/frontenddev/ belum ada atau perlu di
 
 ## THE IRON LAW
 
-PROFIL CODEBASE WAJIB MEMUAT `index.json` BER-FIELD STACK, SURFACE MAP, DAN INVARIANTS MUTLAK. DILARANG MENCATAT LIBRARY ATAU STACK TANPA BUKTI KONFIGURASI NYATA DI PACKAGE.JSON ATAU BERKAS CONFIG FRAMEWORK. PERINTAH TYPECHECK, LINT, DAN TEST WAJIB BENAR-BENAR DIEKSEKUSI DI TERMINAL UNTUK MENCATAT BASELINE ERROR SEBELUM KODE DIUBAH. DILARANG MENGEDIT, MEMPERBAIKI, ATAU MEMBUAT FILE KODE DI SRC SELAMA PROSES PROFILING. PROFIL HANYA SAH DITULIS KE `.claude/profile/frontenddev/` SEBAGAI `index.json` PLUS SEMBILAN BERKAS `.md`, DAN PADA MODE REFRESH DITULIS ULANG PENUH TANPA MERGE PARSIAL. MODE PATCH HANYA MENAMBAH BARIS `drift.md` DARI `reported_drift`; BERKAS LAIN TIDAK DISENTUH. RESEP SPESIFIK STACK DIBACA DARI SATU ADAPTER `stacks/<stack-id>.md`, BUKAN DARI INGATAN STACK LAIN.
+PROFIL CODEBASE WAJIB MEMUAT `index.json` BER-FIELD STACK, SURFACE MAP, DAN INVARIANTS MUTLAK. DILARANG MENCATAT LIBRARY ATAU STACK TANPA BUKTI KONFIGURASI NYATA DI PACKAGE.JSON ATAU BERKAS CONFIG FRAMEWORK. PERINTAH TYPECHECK, LINT, DAN TEST WAJIB BENAR-BENAR DIEKSEKUSI DI TERMINAL UNTUK MENCATAT BASELINE ERROR SEBELUM KODE DIUBAH. DILARANG MENGEDIT, MEMPERBAIKI, ATAU MEMBUAT FILE KODE DI SRC SELAMA PROSES PROFILING. PROFIL HANYA SAH DITULIS KE `.claude/profile/frontenddev/` SEBAGAI `index.json` PLUS SEMBILAN BERKAS `.md`, DAN PADA MODE REFRESH DITULIS ULANG PENUH TANPA MERGE PARSIAL. MODE PATCH HANYA MENAMBAH BARIS `drift.md` DARI `reported_drift`; BERKAS LAIN TIDAK DISENTUH. `CLAUDE.md` HANYA DISUNTING SESUDAH USER MENYETUJUI USULANNYA DI PHASE 7, DALAM COMMIT TERPISAH. RESEP SPESIFIK STACK DIBACA DARI SATU ADAPTER `stacks/<stack-id>.md`, BUKAN DARI INGATAN STACK LAIN.
 
 ## Precondition [REQUIRED]
 
@@ -102,7 +102,7 @@ Uji perintah hasil Phase 2 titik 2 di terminal sebelum ditulis ke `commands.md` 
 
 ### Phase 5 — Verifikasi State Git & Pemasangan Gitignore
 
-Berkas di luar `.claude/profile/frontenddev/` yang boleh disentuh gate ini hanya `.gitignore` dan, lewat skrip butir 5, `.prettierignore` [REQUIRED]. Vonis tiap butir diambil dari **exit code**, bukan dari membaca isi `.gitignore`: aturan ignore berlapis (akar repo, `.gitignore` bersarang, `core.excludesFile` global) dan pola negasi `!` membuat `grep` atas satu berkas menjawab pertanyaan yang salah — ia melaporkan "baris tidak ada" pada repo yang sebenarnya sudah mengabaikan path itu, lalu baris duplikat ditambahkan tiap REFRESH.
+Berkas di luar `.claude/profile/frontenddev/` yang boleh disentuh gate ini hanya `.gitignore` dan, lewat skrip butir 5, `.prettierignore` [REQUIRED]; `CLAUDE.md` hanya lewat usulan Phase 7 yang disetujui user. Vonis tiap butir diambil dari **exit code**, bukan dari membaca isi `.gitignore`: aturan ignore berlapis (akar repo, `.gitignore` bersarang, `core.excludesFile` global) dan pola negasi `!` membuat `grep` atas satu berkas menjawab pertanyaan yang salah — ia melaporkan "baris tidak ada" pada repo yang sebenarnya sudah mengabaikan path itu, lalu baris duplikat ditambahkan tiap REFRESH.
 
 1. `git rev-parse --git-dir`. Gagal → catat status non-git, tulis field `commit_convention` `index.json` sebagai `UNINITIALIZED (default conventional commits)`, lewati butir 2–4, dan sebutkan di handoff bahwa baris ignore tidak dapat dipasang.
 2. `git check-ignore -q .frontenddev`. Exit code bukan 0 → tambahkan baris `/.frontenddev/` di akhir `.gitignore` akar repo (buat berkas bila belum ada); exit code 0 → lewati, jangan menyentuh berkasnya.
@@ -145,7 +145,12 @@ Tulis `<repo>/.claude/profile/frontenddev/` persis mengikuti skema, format, dan 
 2. Rinci seluruh berkas atau kolom berstatus `tidak terdeteksi` beserta dampaknya pada skill hilir — `visual.md` yang kosong membuat `ui-design` memakai fallback sistem, `layer-adoption.md` yang kosong membuat `contract` menebak batas layer. Yang tidak disebut di sini akan ditemukan hilir sebagai kejutan di tengah rantai.
 3. Sebutkan jumlah baris `layer-adoption.md` dan `drift.md`, jumlah baris Drift bertanda `[PUNAH]` beserta keputusan user atasnya, dan ringkasan resolusi inkonsistensi yang dikonfirmasi user. Sebutkan eksplisit bila Phase 3 dilewati.
 4. Sebutkan status baseline per perintah, termasuk yang `UNVERIFIED_ENV_NOT_READY`.
-5. Rekomendasikan gerbang berikutnya: `frontend:lead`.
+5. **Usulan `CLAUDE.md`** (mode GENERATE dan REFRESH; MIGRATE dan PATCH melewatinya). `CLAUDE.md` di root repo dibaca Claude Code di tiap sesi, jadi isinya yang tertinggal dari profil menyesatkan sesi berikutnya. Bandingkan dengan profil yang baru ditulis: perintah (`commands.md`), struktur dan arah impor (`structure.md`), invariant, dan stack.
+   - `CLAUDE.md` tidak ada → sebut di laporan bahwa `/init` dapat membuatnya; gate ini tidak membuatnya.
+   - Tidak ada selisih → tulis `CLAUDE.md selaras` di laporan.
+   - Ada selisih → tampilkan usulan sebagai daftar `baris lama → baris baru` beserta berkas profil sumbernya. Hanya bagian yang bersumber dari profil yang diusulkan; bagian lain tidak disentuh dan berkas tidak ditulis ulang utuh. Lalu `AskUserQuestion`: *Terapkan* atau *Lewati*. *Terapkan* → sunting `CLAUDE.md`, `git add CLAUDE.md`, commit terpisah `docs: sync CLAUDE.md with frontend profile`. *Lewati* → tidak ada yang ditulis.
+   - `force: true` → usulan hanya dirinci di laporan; tidak ditanyakan dan tidak ditulis, karena rute otomatis berangkat tanpa user yang menunggu pertanyaan.
+6. Rekomendasikan gerbang berikutnya: `frontend:lead`.
 
 ## Guardrails
 
@@ -160,7 +165,7 @@ Tulis `<repo>/.claude/profile/frontenddev/` persis mengikuti skema, format, dan 
 - **INKONSISTENSI WAJIB DIKLARIFIKASI**: Dilarang memilih sepihak saat pola terbelah tanpa mayoritas; keputusan user diambil di Phase 3. Mode `interview: false` bukan izin memutuskan — ia mewajibkan hasilnya ditandai belum tervalidasi user.
 - **REFRESH BUKAN KEPUTUSAN SKILL**: Dilarang menulis ulang profil yang sudah ada tanpa konfirmasi user, kecuali `force: true` disetel pendispatch. `force` tidak pernah berlaku atas profil milik plugin lain atau lokasi lama `.claude/profile/`. Profil memuat keputusan tim yang tidak pernah lahir dari pemindaian; menimpanya diam-diam menghapusnya tanpa jejak.
 - **ANCHOR BUKTI TANPA NOMOR BARIS**: Dilarang menulis bukti berbentuk `file:baris` di kolom `Bukti` mana pun; bentuk sahnya `<path>#<simbol>` atau `<path>` telanjang.
-- **LOKASI OUTPUT TUNGGAL**: Profil HANYA sah ditulis ke `.claude/profile/frontenddev/`; berkas lain yang boleh disentuh gate ini hanya baris `/.frontenddev/` dan `frontenddev/docs/**/.explore/` di `.gitignore` serta baris `/frontenddev/docs/` di `.prettierignore` (tulisan `prettier_ignore.py`), semuanya di-commit bersama profil.
+- **LOKASI OUTPUT TUNGGAL**: Profil HANYA sah ditulis ke `.claude/profile/frontenddev/`; berkas lain yang boleh disentuh gate ini hanya baris `/.frontenddev/` dan `frontenddev/docs/**/.explore/` di `.gitignore` serta baris `/frontenddev/docs/` di `.prettierignore` (tulisan `prettier_ignore.py`), semuanya di-commit bersama profil. Satu pengecualian di luar commit itu: `CLAUDE.md` di root repo, hanya lewat usulan Phase 7 butir 5 yang disetujui user.
 
 | Alibi Agen | Realitas Teknis |
 |---|---|
@@ -187,7 +192,7 @@ Sesudah commit profil mendarat (commit atomik penutup, MIGRATE, atau PATCH butir
 
 Mode PATCH → tutup satu baris: `### FRONTEND PROFILE REPORT — PATCH · drift +<n> baris · <k> dilewati (duplikat) · <m> bukti user · nataflow <segmen>` (ditambah alasan bila dihentikan di butir 3 Phase P).
 
-Profil utuh dan baseline terverifikasi → tutup dua baris tanpa blok: judul `### FRONTEND PROFILE REPORT — <GENERATE | REFRESH> · stack <stack-id> · <framework> <version> · index.json + 9 berkas .md · nataflow <segmen>` plus baris serah-terima. Selain itu, sajikan:
+Profil utuh dan baseline terverifikasi → tutup dua baris tanpa blok: judul `### FRONTEND PROFILE REPORT — <GENERATE | REFRESH> · stack <stack-id> · <framework> <version> · index.json + 9 berkas .md · CLAUDE.md <selaras | disinkronkan @ <sha> | usulan dilewati | usulan di laporan | tidak ada> · nataflow <segmen>` plus baris serah-terima. Selain itu, sajikan:
 
 ```markdown
 ### FRONTEND PROFILE REPORT — <GENERATE | REFRESH> TIDAK UTUH

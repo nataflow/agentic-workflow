@@ -1,6 +1,6 @@
 ---
 name: arch-review
-description: Gunakan ketika struktur repo frontend secara keseluruhan perlu diaudit (lane REVIEW_AUDIT) - batas dan siklus antar fitur, letak folder terhadap skala repo, konsistensi dan bahasa Inggris penamaan, tanggung jawab berkas (SRP, DIP), serta kesederhanaan (KISS, DRY), diukur skrip lalu dibuktikan dari kode, sebelum refaktor struktur diajukan sebagai kerja baru; penilaian diff, satu fitur, atau taskdir tuntas milik frontend:review
+description: Gunakan ketika struktur repo frontend secara keseluruhan perlu diaudit (lane REVIEW_AUDIT) - batas dan siklus antar fitur, letak folder terhadap skala repo, konsistensi dan bahasa Inggris penamaan, tanggung jawab berkas (SRP, DIP), kesederhanaan (KISS, DRY), serta keseragaman perilaku antar fitur selayer, diukur skrip lalu dibuktikan dari kode, sebelum refaktor struktur diajukan sebagai kerja baru; penilaian diff, satu fitur, atau taskdir tuntas milik frontend:review
 ---
 
 ## THE IRON LAW
@@ -20,7 +20,7 @@ description: Gunakan ketika struktur repo frontend secara keseluruhan perlu diau
 
 - `path` — string — default `source_root` profil — source root yang diukur; monorepo diukur per aplikasi (`apps/web/src`).
 - `scale` — string — default `""` — `small` | `medium` | `large`; kosong → diusulkan skrip dan dikonfirmasi user.
-- `dimensions` — list — default semua — `modules`, `structure`, `naming`, `responsibility`, `simplicity`.
+- `dimensions` — list — default semua — `modules`, `structure`, `naming`, `responsibility`, `simplicity`, `consistency`.
 - `write` — boolean — default `""` — `true`: terbitkan temuan ke `frontenddev/reviews/` agar dapat menjadi `finding_source`; `false`: chat saja; kosong → ditanyakan bersama skala (Phase 1).
 
 ## Workflow
@@ -29,7 +29,7 @@ description: Gunakan ketika struktur repo frontend secara keseluruhan perlu diau
 
 1. Baca profil: `structure.md`, `layer-adoption.md`, `invariants.md`, `drift.md`. Lalu `../contract/references/layer-patterns.md` bagian 4 (skala dan batas modul) dan 5 (penamaan), serta `## Layer taxonomy` adapter `stack`.
 2. Jalankan `python3 ${CLAUDE_PLUGIN_ROOT}/skills/arch-review/scripts/measure_structure.py [--path <path>]`. Daftar yang terpotong `… n lagi` dibuka dengan `--limit` sebelum dimensinya dinilai.
-3. Baris `PROFIL BASI` muncul → acuan "profil menang" tidak lagi lengkap. Sebutkan isinya sebelum pertanyaan Phase 1 dan di laporan, sarankan `frontend:profile` REFRESH, lalu lanjutkan audit; fitur yang belum tercatat dinilai dari kodenya.
+3. Baris `PROFIL BASI` muncul (fitur belum tercatat, jumlah fitur berbeda dari disk, bukti menunjuk berkas atau simbol yang hilang) → acuan "profil menang" tidak lagi lengkap. Sebutkan isinya sebelum pertanyaan Phase 1 dan di laporan, sarankan `frontend:profile` REFRESH, lalu lanjutkan audit; fitur yang belum tercatat dinilai dari kodenya.
 4. Baca baris cakupannya lebih dulu. Impor tak terselesaikan di atas 5% → grafnya tidak lengkap: sebut di laporan dan jangan menyimpulkan "tidak ada siklus".
 
 ### Phase 1 — Skala & Penerbitan
@@ -38,23 +38,24 @@ description: Gunakan ketika struktur repo frontend secara keseluruhan perlu diau
 
 `write` kosong → tanyakan dalam panggilan `AskUserQuestion` yang sama: terbitkan laporan ke `frontenddev/reviews/` (ter-commit, dapat menjadi `finding_source`) atau chat saja. `scale` sudah diisi dan `write` kosong → pertanyaan ini diajukan sendiri. User memilih terbit → jalankan ulang `check_preconditions.py [--path <path>] --scale <scale> --write` sebelum Phase 2; `FAIL` → sebut sebabnya dan lanjut sebagai laporan chat.
 
-### Phase 2 — Lima Dimensi
+### Phase 2 — Enam Dimensi
 
-Nilai tiap kandidat terhadap `references/structure-dimensions.md`: 1 Batas Modul · 2 Struktur & Skala · 3 Penamaan · 4 Tanggung Jawab · 5 Kesederhanaan.
+Nilai tiap kandidat terhadap `references/structure-dimensions.md`: 1 Batas Modul · 2 Struktur & Skala · 3 Penamaan · 4 Tanggung Jawab · 5 Kesederhanaan · 6 Konsistensi Antar Fitur.
 
-- Buka kode kandidat (read ber-offset, ≤60 baris per kandidat, maksimal 20 berkas) sebelum memutuskan. Kandidat di atas batas itu dinilai dari yang berdampak terbesar; jumlah yang belum dibuka disebut di laporan.
+- Buka kode kandidat (read ber-offset, ≤60 baris per kandidat, maksimal 20 berkas) sebelum memutuskan. Kandidat di atas batas itu dinilai dari yang berdampak terbesar; yang tidak dibuka dicatat sebagai **Kandidat Belum Dibuka** beserta alasannya, terpisah dari yang gugur: kandidat yang tidak dibuka belum dinilai, bukan bersih.
 - **Sapuan di luar skrip** [REQUIRED]: nol kandidat bukan bukti nol duplikasi. Jalankan daftar pencarian `references/structure-dimensions.md` bagian 5 sekali, dan sebut di laporan aturan yang dicari. Temuannya tunduk pada syarat yang sama: kode dibuka, biaya disebut.
+- **Dimensi 6** dinilai berpasangan: buka berkas penyimpang dan satu anggota mayoritas kelompoknya (`seen_at`), lalu sebut perilaku yang berbeda. Kelompok tanpa penyimpang tidak dibuka satu per satu.
 - Kandidat yang gugur dicatat beserta alasannya untuk Phase 4; satu alasan boleh menggugurkan sekelompok kandidat.
 - Kandidat yang sudah tercatat di `drift.md` disebut `sudah tercatat di drift.md`, tidak dilaporkan sebagai temuan baru.
 - Gejala dengan satu penyebab digabung menjadi satu temuan (mis. empat pasang fitur yang saling impor karena satu pembuat URL).
 
 ### Phase 3 — Triase
 
-Severity menurut tabel `references/structure-dimensions.md` bagian 6. Verdict: `BLOCKED` ⇔ P1 > 0; `WARNING` ⇔ P2 > 0; selain itu `PASS`. Urutkan perbaikan dari yang paling murah dan memutus paling banyak ketergantungan. Dilarang mengusulkan pemindahan seluruh repo sekaligus.
+Severity menurut tabel `references/structure-dimensions.md` bagian 7. Verdict: `BLOCKED` ⇔ P1 > 0; `WARNING` ⇔ P2 > 0; selain itu `PASS`. Urutkan perbaikan dari yang paling murah dan memutus paling banyak ketergantungan. Dilarang mengusulkan pemindahan seluruh repo sekaligus.
 
 ### Phase 4 — Laporan
 
-- Chat saja: skala, tabel lima dimensi, temuan, kandidat yang gugur, dan urutan perbaikan.
+- Chat saja: skala, tabel enam dimensi, temuan, kandidat yang gugur, kandidat belum dibuka, dan urutan perbaikan.
 - Terbit (`write: true` atau pilihan user di Phase 1): tulis `frontenddev/reviews/<YYMMDDhhmm>-arch-<slug>.md` persis `templates/arch-template.md`, lalu `python3 ${CLAUDE_PLUGIN_ROOT}/skills/review/scripts/validate_audit.py --path <berkas>` sampai `PASS` (bentuk yang ditagih: `validate_audit.py --rules`, bukan dengan membaca kode skrip), `git add <berkas>`, commit `docs(review): audit arch-<slug>`, lalu prosedur `lead/references/nataflow-sync.md` (`--repo-docs review`).
 
 ## Guardrails
@@ -66,6 +67,8 @@ Severity menurut tabel `references/structure-dimensions.md` bagian 6. Verdict: `
 - **RATIONALIZATION PREVENTION**:
   - "Skripnya sudah menandai, langsung saya laporkan" — kandidat tanpa kode yang dibuka adalah tebakan.
   - "Skrip tidak menemukan duplikasi, jadi dimensi 5 PASS" — skrip hanya melihat teks yang sama; aturan yang salinannya sudah berbeda dicari lewat sapuan.
+  - "Batas modulnya bersih, jadi strukturnya sehat" — fitur yang rapi batasnya masih bisa mengerjakan hal yang sama dengan lima cara; itu dimensi 6.
+  - "Kandidat sisanya saya anggap gugur" — gugur berarti dibuka lalu ditolak; yang tidak dibuka ditulis belum dibuka.
   - "Repo ini seharusnya memakai struktur standar" — profil mencatat keputusan tim; standar hanya mengisi yang belum diputuskan.
   - "Sekalian saya pindahkan berkasnya" — pemindahan mengubah impor di banyak tempat; itu kerja baru lewat `frontend:lead`.
   - "Tambah abstraksi supaya lebih SOLID" — lapisan tanpa kebutuhan nyata adalah temuan KISS, bukan perbaikan.
@@ -77,7 +80,7 @@ Tutup satu baris: `ARCH-REVIEW (<path> · <scale>) — <PASS | WARNING | BLOCKED
 ## Failure path
 
 1. **Skrip pengukur `FAIL`** (tanpa berkas kode, path salah): hentikan; minta source root yang benar.
-2. **Repo tidak feature-first** (nol fitur terdeteksi): dimensi 1 ditulis `TIDAK DAPAT DIUKUR`, bukan `PASS`; nilai dimensi 2 dari `structure.md` profil.
+2. **Repo tidak feature-first** (nol fitur terdeteksi): dimensi 1 dan 6 ditulis `TIDAK DAPAT DIUKUR`, bukan `PASS`; nilai dimensi 2 dari `structure.md` profil.
 3. **Monorepo**: ukur per aplikasi; laporan menyebut aplikasi yang tidak diukur.
 4. **Kode bertentangan dengan profil** (profil basi): catat sebagai catatan laporan dan arahkan ke `frontend:profile` REFRESH; jangan memilih salah satunya diam-diam.
 

@@ -16,7 +16,7 @@ spesifik-stack hidup di satu adapter `skills/profile/stacks/<stack-id>.md` yang 
 | Skill | Peran | Menulis | Dikunci oleh |
 |---|---|---|---|
 | `frontend:lead` | gerbang tiap permintaan: lane, sections, taskdir, pemulihan, eskalasi | — | — |
-| `frontend:profile` | prasyarat sekali per repo | `.claude/profile/frontenddev/` | — |
+| `frontend:profile` | prasyarat sekali per repo; GENERATE/REFRESH menutup dengan usulan suntingan `CLAUDE.md` yang diterapkan hanya atas persetujuan user | `.claude/profile/frontenddev/` | — |
 | `frontend:task` | akar tiap taskdir | `TASK.md` + ledger `## Chain` | `chain.py root` |
 | `frontend:ux-design` | Gate Flow | `FLOW.md` | `chain.py approve --row FLOW` |
 | `frontend:ui-design` | Gate Design | `UI.md` | `chain.py approve --row UI` |
@@ -25,7 +25,7 @@ spesifik-stack hidup di satu adapter `skills/profile/stacks/<stack-id>.md` yang 
 | `frontend:architect` | eksekusi sekuensial, verifikasi penutup, review tunggal | status brief, `REVIEW.md` (ditulis `code-reviewer`) | commit kode unit; `validate_review.py` |
 | `frontend:report` | laporan penutup | `REPORT.md` | `validate_report.py`, lalu `chain.py seal` — segel tuntas |
 | `frontend:review` | review ad-hoc di luar rantai aktif | chat, atau `frontenddev/reviews/<berkas>.md` | commit bila `--write` |
-| `frontend:arch-review` | audit struktur seluruh repo: batas modul, skala, penamaan, SRP/DIP, KISS/DRY | chat, atau `frontenddev/reviews/<berkas>.md` | commit bila diterbitkan (`write: true` atau pilihan user) |
+| `frontend:arch-review` | audit struktur seluruh repo: batas modul, skala, penamaan, SRP/DIP, KISS/DRY, konsistensi antar fitur | chat, atau `frontenddev/reviews/<berkas>.md` | commit bila diterbitkan (`write: true` atau pilihan user) |
 | `frontend:ticket` | tiket teknis cepat berbukti `path:baris` untuk dikerjakan nanti, di luar gate | `frontenddev/tickets/<YYMMDDhhmm>-<slug>/TICKET.md`, lokal tanpa commit | `ticket.py approve` |
 
 Hanya `lead`, `profile`, `review`, `arch-review`, dan `ticket` yang muncul di menu `/`. Tujuh lainnya ber-`user-invocable: false`:
@@ -408,9 +408,13 @@ dirancang plugin sendiri. Ringkasnya: arah impor `rute → pages → features �
 kode berbahasa Inggris, dengan field DTO, teks UI, dan istilah lokal sebagai pengecualian. Profil repo selalu menang.
 
 `arch-review` tidak menebak dari ingatan: `measure_structure.py` membaca graf impor, siklus, berkas penggabung, nama
-yang menyimpang, serta kode dan ekspresi keputusan berulang sebagai kandidat, lalu tiap kandidat dibuka sebelum menjadi
-temuan. Penjaga batas dibaca dari `package.json` dan konfigurasi lint, dan profil yang tertinggal dari kode dilaporkan
-sebagai `PROFIL BASI`. Batasnya: impor dibaca dari teks (yang tak terselesaikan didaftar), kosakata Indonesianya
+yang menyimpang, kode dan ekspresi keputusan berulang, serta berkas tanpa pengimpor sebagai kandidat, lalu tiap kandidat
+dibuka sebelum menjadi temuan. Dimensi keenam, konsistensi antar fitur, membandingkan berkas selayer dari fitur berbeda
+sesudah nama fiturnya dinormalkan: kelompok yang mirip, anggota yang tidak memuat baris milik mayoritas, dan lapisan yang
+absen di sebagian fitur. Penjaga batas dibaca dari `package.json` dan konfigurasi lint, alias dari `tsconfig`, konfigurasi
+bundler, dan `imports` di `package.json`, dan profil yang tertinggal dari kode (fitur belum tercatat, jumlah fitur berbeda,
+bukti menunjuk berkas atau simbol yang hilang) dilaporkan sebagai `PROFIL BASI`. Kandidat yang tidak sempat dibuka dicatat
+terpisah dari yang gugur. Batasnya: impor dibaca dari teks (yang tak terselesaikan didaftar), kosakata Indonesianya
 terbatas, dan duplikasi yang salinannya sudah berbeda dicari lewat sapuan aturan, bukan skrip.
 
 ## Questions Deliberately Not Asked
@@ -521,5 +525,5 @@ berhenti di tiga tempat:
 | UI dari nol tanpa codebase acuan | `frontend-design` |
 | Bug korektness, keamanan, efisiensi pada diff | `/code-review` |
 | Kesesuaian kode dengan arsitektur & konvensi repo di luar rantai aktif | `frontend:review` |
-| Struktur seluruh repo: siklus antar fitur, skala, penamaan, SRP/KISS/DRY | `frontend:arch-review` |
+| Struktur seluruh repo: siklus antar fitur, skala, penamaan, SRP/KISS/DRY, konsistensi antar fitur | `frontend:arch-review` |
 | Backend yang dipanggil kontrak ini | `backend` |
