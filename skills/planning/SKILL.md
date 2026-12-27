@@ -84,6 +84,7 @@ Hindari rencana yang terlalu abstrak seperti "update service" atau "perbaiki API
 Tentukan bagaimana implementasi nantinya akan divalidasi.
 
 - Ambil perintah build, test, dan check dari `commands.md` profil bila ada; jika tidak, dari manifest repo. Tulis perintah persisnya, karena §8 menjalankannya.
+- Tandai `(background)` pada perintah yang diperkirakan lebih dari 1 menit atau belum diketahui durasinya; pakai durasi di `commands.md` bila tercatat. Cara menjalankannya ada di §8, "Perintah yang Lama".
 - Identifikasi unit test dan integration test yang diperlukan.
 - Tentukan skenario normal, error, boundary, dan edge cases.
 - Periksa test existing yang mungkin terdampak.
@@ -132,7 +133,7 @@ Setelah seluruh tahapan selesai:
 - Jangan melakukan instalasi atau perubahan konfigurasi environment.
 - Jangan menganggap rekomendasi sebagai persetujuan untuk implementasi.
 
-Aktivitas read-only seperti membaca codebase, memeriksa konfigurasi, dan menjalankan analisis statis diperbolehkan selama tidak mengubah state sistem.
+Aktivitas read-only seperti membaca codebase, memeriksa konfigurasi, dan menjalankan analisis statis diperbolehkan selama tidak mengubah state sistem. Analisis statis yang lama dijalankan menurut §8, "Perintah yang Lama".
 
 **Berhenti setelah menyampaikan hasil Pre-Execution Review.**
 
@@ -148,12 +149,23 @@ Kerjakan di sesi ini, berurutan:
 
 1. **Status task.** Jika task berasal dari nataflow dan statusnya bukan `in_progress`, ubah ke `in_progress` lewat `update_task_status`. Jika statusnya `done` atau `cancelled`, tanyakan user dulu sebelum mengubahnya.
 2. **Eksekusi** sesuai Implementation Plan yang disetujui. Jika muncul temuan yang mengubah scope atau pendekatan, berhenti dan tanyakan user.
-3. **Verifikasi** dengan menjalankan perintah dari Testing Strategy (build, test, atau check milik repo).
-4. **Ringkas** berkas yang berubah dan hasil verifikasi. Jika verifikasi gagal, laporkan beserta keluarannya dan jangan menyatakan task selesai.
+3. **Verifikasi** dengan menjalankan perintah dari Testing Strategy (build, test, atau check milik repo). Perintah bertanda `(background)` mengikuti "Perintah yang Lama" di bawah.
+4. **Ringkas** berkas yang berubah dan hasil verifikasi, hanya sesudah semua background task verifikasi selesai. Perintah yang terpotong atau dihentikan dilaporkan "tidak terverifikasi", bukan lulus. Jika verifikasi gagal, laporkan beserta keluarannya dan jangan menyatakan task selesai.
 5. **Tanya sekali** lewat satu `AskUserQuestion` yang memuat:
    - **Commit:** branch aktif / branch baru / jangan dulu. Pesan commit mengikuti konvensi `git log` repo dan menyebut nomor task bila ada.
    - **Status task** (hanya bila task berasal dari nataflow): `done` / biarkan.
 6. Push dan merge hanya bila user memintanya.
+
+### Perintah yang Lama
+
+Berlaku untuk test suite, build, instalasi dependensi, dan perintah lain yang diperkirakan lebih dari 1 menit atau belum diketahui durasinya. Perintah singkat tetap di foreground.
+
+- Jalankan lewat Bash `run_in_background: true`, lalu tunggu notifikasi selesainya. Jangan polling, memakai `sleep`, atau menambah `&`/`nohup`.
+- Jangan memipe keluarannya ke `tail`/`head`, karena exit code perintah aslinya hilang. Ambil vonis dari exit code dan berkas keluaran task, bukan dari tebakan atas log yang belum selesai.
+- Selama menunggu, kerjakan hanya hal yang tidak mengubah berkas yang sedang diuji atau di-build. Jika tidak ada, akhiri giliran dengan satu baris yang menyebut apa yang ditunggu.
+- Jalankan beberapa perintah bersamaan hanya bila tidak berebut direktori build, database, atau port.
+- Proses yang tidak selesai sendiri (dev server, mode watch) juga di background. Hentikan sesudah dipakai, dan hanya proses yang dimulai sesi ini.
+- Jika background task tidak tersedia, jalankan di foreground dengan timeout yang dinaikkan.
 
 ---
 

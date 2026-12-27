@@ -86,3 +86,14 @@ def test_planning_membaca_profil_dan_berkasnya_nyata():
     disebut = set(re.findall(r"`([a-z-]+)\.md`", explore))
     assert {"invariants", "commands"} <= disebut <= set(BE_PROFILE_MD) | set(FE_PROFILE_MD)
     assert "`commands.md`" in text.split("## 5. Validate", 1)[1].split("## 6. ", 1)[0]
+
+
+def test_planning_menjalankan_perintah_lama_di_background():
+    text = PLANNING.read_text(encoding="utf-8")
+    validate = text.split("## 5. Validate", 1)[1].split("## 6. ", 1)[0]
+    assert "`(background)`" in validate
+    eksekusi = text.split("## 8. Setelah Disetujui", 1)[1].split("## Prinsip Utama", 1)[0]
+    langkah, lama = eksekusi.split("### Perintah yang Lama", 1)
+    assert "hanya sesudah semua background task verifikasi selesai" in langkah
+    assert "`run_in_background: true`" in lama and "tunggu notifikasi" in lama
+    assert "Jangan memipe keluarannya ke `tail`/`head`" in lama
