@@ -97,3 +97,18 @@ def test_planning_menjalankan_perintah_lama_di_background():
     assert "hanya sesudah semua background task verifikasi selesai" in langkah
     assert "`run_in_background: true`" in lama and "tunggu notifikasi" in lama
     assert "Jangan memipe keluarannya ke `tail`/`head`" in lama
+
+
+def test_planning_mewajibkan_suite_penuh_dan_melaporkan_cakupan():
+    text = PLANNING.read_text(encoding="utf-8")
+    validate = text.split("## 5. Validate", 1)[1].split("## 6. ", 1)[0]
+    assert "di **seluruh** folder test" in validate
+    assert "beri alasan untuk hasil pencarian yang tidak disesuaikan" in validate
+    assert "**Suite penuh wajib** ditulis di bagian F bila kode produksi berubah" in validate
+    langkah = text.split("## 8. Setelah Disetujui", 1)[1].split("### Perintah yang Lama", 1)[0]
+    verifikasi, sisa = langkah.split("4. **Ringkas**", 1)
+    assert "Suite penuh dijalankan sesudah edit terakhir" in verifikasi
+    assert "terbukti gagal di commit asal" in verifikasi
+    ringkas, tanya = sisa.split("5. **Tanya sekali**", 1)
+    assert "verifikasi yang **tidak** dijalankan beserta alasannya" in ringkas
+    assert 'jangan hanya menulis "lulus test"' in tanya

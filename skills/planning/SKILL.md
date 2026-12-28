@@ -87,7 +87,8 @@ Tentukan bagaimana implementasi nantinya akan divalidasi.
 - Tandai `(background)` pada perintah yang diperkirakan lebih dari 1 menit atau belum diketahui durasinya; pakai durasi di `commands.md` bila tercatat. Cara menjalankannya ada di §8, "Perintah yang Lama".
 - Identifikasi unit test dan integration test yang diperlukan.
 - Tentukan skenario normal, error, boundary, dan edge cases.
-- Periksa test existing yang mungkin terdampak.
+- Cari test existing yang terdampak lewat pemakai setiap class, method, atau komponen yang berubah di **seluruh** folder test, termasuk mock dan stub-nya; jangan menyaring menurut nama atau folder. Daftarkan test yang perlu disesuaikan, dan beri alasan untuk hasil pencarian yang tidak disesuaikan.
+- **Suite penuh wajib** ditulis di bagian F bila kode produksi berubah, sekecil apa pun perubahannya. Test terarah hanya umpan balik awal, bukan penggantinya. Pengecualian: perubahan hanya menyentuh dokumen atau test, atau user menyetujui pengecualian yang diajukan di bagian G. Jika repo tidak punya test suite, tulis begitu.
 - Tentukan acceptance criteria yang objektif dan dapat diverifikasi.
 - Identifikasi kebutuhan mock, test data, atau environment khusus.
 - Pastikan perubahan tidak merusak fungsi existing yang berkaitan.
@@ -150,9 +151,11 @@ Kerjakan di sesi ini, berurutan:
 1. **Status task.** Jika task berasal dari nataflow dan statusnya bukan `in_progress`, ubah ke `in_progress` lewat `update_task_status`. Jika statusnya `done` atau `cancelled`, tanyakan user dulu sebelum mengubahnya.
 2. **Eksekusi** sesuai Implementation Plan yang disetujui. Jika muncul temuan yang mengubah scope atau pendekatan, berhenti dan tanyakan user.
 3. **Verifikasi** dengan menjalankan perintah dari Testing Strategy (build, test, atau check milik repo). Perintah bertanda `(background)` mengikuti "Perintah yang Lama" di bawah.
-4. **Ringkas** berkas yang berubah dan hasil verifikasi, hanya sesudah semua background task verifikasi selesai. Perintah yang terpotong atau dihentikan dilaporkan "tidak terverifikasi", bukan lulus. Jika verifikasi gagal, laporkan beserta keluarannya dan jangan menyatakan task selesai.
+   - Suite penuh dijalankan sesudah edit terakhir. Jika kode berubah lagi sesudahnya, jalankan ulang.
+   - Kegagalan hanya boleh disebut bawaan bila test yang sama terbukti gagal di commit asal, diuji di salinan terpisah di luar working tree. Tanpa bukti itu, anggap kegagalan berasal dari perubahan ini.
+4. **Ringkas** berkas yang berubah dan hasil verifikasi, hanya sesudah semua background task verifikasi selesai. Sebut perintah yang dijalankan, jumlah lulus dan gagal, serta verifikasi yang **tidak** dijalankan beserta alasannya. Perintah yang terpotong atau dihentikan dilaporkan "tidak terverifikasi", bukan lulus. Jika verifikasi gagal, laporkan beserta keluarannya dan jangan menyatakan task selesai.
 5. **Tanya sekali** lewat satu `AskUserQuestion` yang memuat:
-   - **Commit:** branch aktif / branch baru / jangan dulu. Pesan commit mengikuti konvensi `git log` repo dan menyebut nomor task bila ada.
+   - **Commit:** branch aktif / branch baru / jangan dulu. Pesan commit mengikuti konvensi `git log` repo dan menyebut nomor task bila ada. Teks pertanyaannya memuat cakupan verifikasi, mis. "suite penuh 3.243 lulus" atau "hanya test terarah, suite penuh tidak dijalankan"; jangan hanya menulis "lulus test".
    - **Status task** (hanya bila task berasal dari nataflow): `done` / biarkan.
 6. Push dan merge hanya bila user memintanya.
 
