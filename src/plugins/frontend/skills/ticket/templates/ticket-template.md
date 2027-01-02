@@ -11,6 +11,10 @@ reopened: 0
 ---
 # {{title}}
 
+## Ringkasan
+
+<isi: 1–3 kalimat, maksimum 300 karakter: yang berubah, yang tetap, dan dampaknya; bukan pengulangan judul>
+
 ## Permintaan
 
 {{request}}

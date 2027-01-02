@@ -96,6 +96,8 @@ def approved(ws):
 
 CARD = {
     "BE": {
+        "<isi: 1–3 kalimat, maksimum 300 karakter: yang berubah, yang tetap, dan dampaknya; bukan pengulangan judul>":
+            "Daftar order bisa difilter menurut status.",
         "- <isi: satu fakta kode sekarang per butir, berbukti `path:baris` relatif root repo>":
             "- Handler daftar order di `internal/order/handler.go:3`",
         "- <isi: perubahan yang diminta, menyebut simbol dan berkas sasaran; bukan langkah implementasi>":
@@ -106,6 +108,8 @@ CARD = {
             "aditif — sesuai kontrak fullstack",
     },
     "FE": {
+        "<isi: 1–3 kalimat, maksimum 300 karakter: yang berubah, yang tetap, dan dampaknya; bukan pengulangan judul>":
+            "Layar order punya pilihan filter status.",
         "- <isi: satu fakta kode sekarang per butir, berbukti `path:baris` relatif root repo>":
             "- Service order di `src/lib/api/orders.ts:1`",
         "- <isi: perubahan yang diminta, menyebut simbol dan berkas sasaran; bukan langkah implementasi>":

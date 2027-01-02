@@ -412,6 +412,8 @@ def test_ticket_basename_dan_tag_image(chain_repo):
     path = chain_repo / td / "TICKET.md"
     text = path.read_text(encoding="utf-8")
     fills = {
+        "<isi: 1–3 kalimat, maksimum 300 karakter: yang berubah, yang tetap, dan dampaknya; bukan pengulangan judul>":
+            "Base image diganti; perilaku aplikasi tetap.",
         "- <isi: satu fakta kode sekarang per butir, berbukti `path:baris` relatif root repo>":
             "- Paket order di `order.go:1`; base image `amazoncorretto:21`",
         "- <isi: perubahan yang diminta, menyebut simbol dan berkas sasaran; bukan langkah implementasi>":

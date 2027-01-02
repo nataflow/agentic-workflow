@@ -20,7 +20,10 @@ PL = load_module(BE_SKILLS / "_common" / "precondition_lib.py", "be_precondition
 WEB = "aaaaaaaa-0000-4000-8000-000000000001"
 MOBILE = "aaaaaaaa-0000-4000-8000-000000000002"
 
+RINGKASAN = "Respons order membawa `username` pemesan; field lain tetap."
 FILLED = {
+    "<isi: 1–3 kalimat, maksimum 300 karakter: yang berubah, yang tetap, dan dampaknya; bukan pengulangan judul>":
+        RINGKASAN,
     "- <isi: satu fakta kode sekarang per butir, berbukti `path:baris` relatif root repo>":
         "- Paket order didefinisikan di `src/order.go:1`; respons belum memuat `username`",
     "- <isi: perubahan yang diminta, menyebut simbol dan berkas sasaran; bukan langkah implementasi>":
@@ -352,3 +355,69 @@ def test_taskdir_bertiket_backend_menempel_ke_task_tiket(chain_repo, fake):
     assert json.loads(r.stdout)["status"] == "PASS", r.stdout
     assert len(nf.tasks) == 1 and nf.workdirs[0]["task_id"] == nf.tasks[0]["id"]
     assert nf.tasks[0]["status"] == "done", "satu-satunya workdir tuntas → task tiket done lewat siblings"
+
+
+# ── ringkasan → `summary` task nataflow (Langkah 49) ─────────────────────────
+
+@pytest.mark.regression("49 R2")
+@pytest.mark.parametrize("isi, needle", [
+    ("", "`## Ringkasan` kosong"),
+    ("x" * 301, "`## Ringkasan` 301 karakter — maksimum 300"),
+    ("- satu\n- dua", "bukan daftar butir"),
+    ("Berubah di `src/order.go:1`.", "memuat `path:baris`"),
+    ("Berubah di src/order.go:1.", "memuat `path:baris`"),
+])
+def test_ringkasan_cacat_ditolak(chain_repo, isi, needle):
+    td = new(chain_repo)
+    path = fill(chain_repo, td)
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text.replace(RINGKASAN, isi, 1), encoding="utf-8")
+    code, out = tk(chain_repo, "check", "--ticketdir", td)
+    assert code == 1 and any(needle in p for p in out["problems"]), out
+
+
+@pytest.mark.regression("49 R2")
+def test_ringkasan_tepat_batas_dan_terlipat_lolos(chain_repo):
+    """Batas dihitung atas teks yang dirapatkan: lipatan baris formatter tidak menambah hitungan."""
+    td = new(chain_repo)
+    path = fill(chain_repo, td)
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text.replace(RINGKASAN, "a" * 149 + "\n  " + "b" * 150, 1), encoding="utf-8")
+    code, out = tk(chain_repo, "check", "--ticketdir", td)
+    assert code == 0, out
+
+
+@pytest.mark.regression("49 R3")
+def test_sync_mengirim_ringkasan_saat_membuat_dan_memperbarui(chain_repo, fake):
+    f, nf = fake
+    enable_sync(chain_repo, f.url)
+    td = ready(chain_repo)
+    assert push(chain_repo, td)[0] == 0
+    assert nf.tasks[0]["summary"] == RINGKASAN
+    assert nf.tasks[0]["description"].startswith("# ") and "## Ringkasan" in nf.tasks[0]["description"]
+    tk(chain_repo, "reopen", "--ticketdir", td)
+    path = chain_repo / td / "TICKET.md"
+    path.write_text(path.read_text(encoding="utf-8").replace(RINGKASAN, "Ringkasan\nbaru."), encoding="utf-8")
+    assert tk(chain_repo, "approve", "--ticketdir", td)[0] == 0
+    assert push(chain_repo, td)[1]["segment"] == "nataflow diperbarui #1"
+    assert nf.tasks[0]["summary"] == "Ringkasan baru.", "ganti baris dirapatkan"
+
+
+@pytest.mark.regression("49 R3")
+def test_tiket_ready_lama_tanpa_ringkasan_tidak_mengosongkan_summary(chain_repo, fake):
+    """Kartu READY sebelum Langkah 49 tetap sah dan tersinkron; `summary` yang diisi manual di server bertahan."""
+    f, nf = fake
+    enable_sync(chain_repo, f.url)
+    td = ready(chain_repo)
+    path = chain_repo / td / "TICKET.md"
+    text = path.read_text(encoding="utf-8").replace(f"## Ringkasan\n\n{RINGKASAN}\n\n", "")
+    assert "## Ringkasan" not in text
+    for field, seal in (("approved_seal", PL.ticket_seal), ("approved_seal_norm", PL.ticket_seal_norm)):
+        text = re.sub(rf"^{field}: .*$", f"{field}: {seal(text)}", text, flags=re.M)
+    path.write_text(text, encoding="utf-8")
+    code, out = tk(chain_repo, "sync", "--ticketdir", td)
+    assert code == 0 and "summary" not in out["create"] and "summary" not in out["update"], out
+    assert push(chain_repo, td)[0] == 0
+    nf.tasks[0]["summary"] = "diisi manual"
+    assert push(chain_repo, td)[1]["segment"] == "nataflow diperbarui #1"
+    assert nf.tasks[0]["summary"] == "diisi manual"

@@ -21,7 +21,10 @@ WEB = "aaaaaaaa-0000-4000-8000-000000000001"
 MOBILE = "aaaaaaaa-0000-4000-8000-000000000002"
 COMPONENT = "src/features/orders/OrderDetail.tsx"
 
+RINGKASAN = "Detail order menampilkan label status. Rute dan data yang diambil tetap."
 FILLED = {
+    "<isi: 1–3 kalimat, maksimum 300 karakter: yang berubah, yang tetap, dan dampaknya; bukan pengulangan judul>":
+        RINGKASAN,
     "- <isi: satu fakta kode sekarang per butir, berbukti `path:baris` relatif root repo>":
         f"- Detail order dirender `OrderDetail` di `{COMPONENT}:1`, belum menampilkan status",
     "- <isi: perubahan yang diminta, menyebut simbol dan berkas sasaran; bukan langkah implementasi>":
@@ -397,3 +400,69 @@ def test_lead_menanyakan_kesiapan_api():
     assert "**Tiket `menunggu backend`**" in phase7 and "Tiketnya tidak ditolak" in phase7
     assert phase7.index("menunggu backend") < phase7.index("**Penguncian akar**")
     assert "frontenddev/tickets/<YYMMDDhhmm>-<slug>/TICKET.md" in (FE_SKILLS / "lead/SKILL.md").read_text(encoding="utf-8")
+
+
+# ── ringkasan → `summary` task nataflow (Langkah 49) ─────────────────────────
+
+@pytest.mark.regression("49 R2")
+@pytest.mark.parametrize("isi, needle", [
+    ("", "`## Ringkasan` kosong"),
+    ("x" * 301, "`## Ringkasan` 301 karakter — maksimum 300"),
+    ("- satu\n- dua", "bukan daftar butir"),
+    ("Berubah di `src/features/orders/OrderDetail.tsx:1`.", "memuat `path:baris`"),
+    ("Berubah di src/features/orders/OrderDetail.tsx:1.", "memuat `path:baris`"),
+])
+def test_ringkasan_cacat_ditolak(fe_chain_repo, isi, needle):
+    td = new(fe_chain_repo)
+    path = fill(fe_chain_repo, td)
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text.replace(RINGKASAN, isi, 1), encoding="utf-8")
+    code, out = tk(fe_chain_repo, "check", "--ticketdir", td)
+    assert code == 1 and any(needle in p for p in out["problems"]), out
+
+
+@pytest.mark.regression("49 R2")
+def test_ringkasan_tepat_batas_dan_terlipat_lolos(fe_chain_repo):
+    """Batas dihitung atas teks yang dirapatkan: lipatan baris formatter tidak menambah hitungan."""
+    td = new(fe_chain_repo)
+    path = fill(fe_chain_repo, td)
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text.replace(RINGKASAN, "a" * 149 + "\n  " + "b" * 150, 1), encoding="utf-8")
+    code, out = tk(fe_chain_repo, "check", "--ticketdir", td)
+    assert code == 0, out
+
+
+@pytest.mark.regression("49 R3")
+def test_sync_mengirim_ringkasan_saat_membuat_dan_memperbarui(fe_chain_repo, fake):
+    f, nf = fake
+    enable_sync(fe_chain_repo, f.url)
+    td = ready(fe_chain_repo)
+    assert push(fe_chain_repo, td)[0] == 0
+    assert nf.tasks[0]["summary"] == RINGKASAN
+    assert nf.tasks[0]["description"].startswith("# ") and "## Ringkasan" in nf.tasks[0]["description"]
+    tk(fe_chain_repo, "reopen", "--ticketdir", td)
+    path = fe_chain_repo / td / "TICKET.md"
+    path.write_text(path.read_text(encoding="utf-8").replace(RINGKASAN, "Ringkasan\nbaru."), encoding="utf-8")
+    assert tk(fe_chain_repo, "approve", "--ticketdir", td)[0] == 0
+    assert push(fe_chain_repo, td)[1]["segment"] == "nataflow diperbarui #1"
+    assert nf.tasks[0]["summary"] == "Ringkasan baru.", "ganti baris dirapatkan"
+
+
+@pytest.mark.regression("49 R3")
+def test_tiket_ready_lama_tanpa_ringkasan_tidak_mengosongkan_summary(fe_chain_repo, fake):
+    """Kartu READY sebelum Langkah 49 tetap sah dan tersinkron; `summary` yang diisi manual di server bertahan."""
+    f, nf = fake
+    enable_sync(fe_chain_repo, f.url)
+    td = ready(fe_chain_repo)
+    path = fe_chain_repo / td / "TICKET.md"
+    text = path.read_text(encoding="utf-8").replace(f"## Ringkasan\n\n{RINGKASAN}\n\n", "")
+    assert "## Ringkasan" not in text
+    for field, seal in (("approved_seal", fe_lib().ticket_seal), ("approved_seal_norm", fe_lib().ticket_seal_norm)):
+        text = re.sub(rf"^{field}: .*$", f"{field}: {seal(text)}", text, flags=re.M)
+    path.write_text(text, encoding="utf-8")
+    code, out = tk(fe_chain_repo, "sync", "--ticketdir", td)
+    assert code == 0 and "summary" not in out["create"] and "summary" not in out["update"], out
+    assert push(fe_chain_repo, td)[0] == 0
+    nf.tasks[0]["summary"] = "diisi manual"
+    assert push(fe_chain_repo, td)[1]["segment"] == "nataflow diperbarui #1"
+    assert nf.tasks[0]["summary"] == "diisi manual"

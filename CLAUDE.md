@@ -108,7 +108,8 @@ skeletons), `dispatcher/` (prompts used to dispatch subagents), `scripts/`, and 
   the analyst `ticket_seal`, and mirrors READY tickets to nataflow as `{"source":"backenddev","ticket_key":…}`. It is
   accepted as `ticket_source` (`be_ticket_verdict`: READY + seal, no `elicitation`), and `sync_payload.ticket_key`
   derives the same identity so the taskdir workdir attaches to the ticket's task. Its frontend
-  counterpart is `frontend:ticket` (step 43).
+  counterpart is `frontend:ticket` (step 43). Step 49: both cards open with `## Ringkasan` (≤ 300 chars, checked), sent as the
+  nataflow task `summary`; `description` stays the full card because `planning`/`quickdev` use it as the spec.
   `backend:discuss` (step 42) is a user-only (`disable-model-invocation: true`), gate-exempt, read-only discussion
   grounded in the profile; wide code tracing goes to `backend:discuss-explorer` (Read/Grep/Glob, inline prompt and
   return, read windows test-pinned to `code-explorer`, exempt from the 32 T1 prompt-file rule). It exits only to

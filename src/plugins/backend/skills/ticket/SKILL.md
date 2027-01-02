@@ -69,7 +69,13 @@ banyak **satu** `AskUserQuestion`, opsi berasal dari temuan kode. Selain itu jan
 
 1. `ticket.py new --slug <slug> --title "<judul>" --request -` dengan permintaan asli user lewat stdin; mode delegasi
    menambah `--kontrak <path> --induk-ac <n,…>`, dan `new` menyalin kontrak ke `CONTRACT.md` di ticketdir.
-2. Isi kelima seksi `TICKET.md` di path keluaran `new`, ganti seluruh placeholder `<isi: …>`:
+2. Isi seksi `TICKET.md` di path keluaran `new`, ganti seluruh placeholder `<isi: …>`:
+   - `## Ringkasan` — 1–3 kalimat, paling banyak 300 karakter: apa yang berubah, apa yang tetap, dan
+     dampaknya (kontrak dan konsumennya).
+     Seksi ini menjadi `summary` task nataflow, yang dibaca bersama judul untuk memilih task tanpa membuka kartunya.
+     Jangan mengulang judul, memakai daftar, atau menulis `path:baris`. Contoh:
+     "Respons `GET /orders/{id}` membawa `username` pemesan. Field lain dan endpoint daftar
+     order tetap. Aditif; frontend boleh menyusul."
    - `## Kondisi Sekarang` — butir fakta berbukti `` `path:baris` `` atau `` `path:awal-akhir` `` relatif root repo.
    - `## Perubahan` — keadaan target per butir, menyebut simbol dan berkas sasaran. Butir yang mengubah kontrak
      ditulis **konkret**, karena kartu ini menjadi kontrak tersepakati dan `backend:analyst` menahan PRD hanya untuk

@@ -313,7 +313,7 @@ tidak menulis berkas dan tidak meng-commit, dan kegagalannya tidak menahan ranta
   `TASK.md` membawa `ticket_source` — tiket analyst (taskdir frontend dari tiket yang sama bernaung di task itu
   juga) atau tiket `backend:ticket` — atau ke task baru dari `TASK.md`.
 - **Tiket cepat**: `ticket.py sync --push` sesudah `approve` membuat atau memperbarui task beridentitas
-  `{"source":"backenddev","ticket_key":<ticketdir>}` (judul H1, deskripsi kartu); tiket pernah-READY yang
+  `{"source":"backenddev","ticket_key":<ticketdir>}` (judul H1, `summary` dari `## Ringkasan`, deskripsi kartu); tiket pernah-READY yang
   dibatalkan menjadikan task-nya `cancelled`. Tiket DRAFT tidak disinkron.
 - **Yang didorong** (isi disk): `TASK.md` berakar terkunci (`base_commit`); `PRD.md` hanya `APPROVED`
   dengan materai utuh; brief yang sudah dikunci (`sidik_kontrak`), semua status; `RCA.md`, `report-NN.md`,

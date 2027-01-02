@@ -167,7 +167,7 @@ class Nataflow:
                 "workspace": {"id": t["workspace_id"], "name": "ws"}}
 
     def add_task(self, metadata: Dict[str, Any], status: str = "todo", workspace_id: str = "") -> Dict[str, Any]:
-        t = {"id": str(uuid.uuid4()), "code": len(self.tasks) + 1, "title": "lama", "description": "",
+        t = {"id": str(uuid.uuid4()), "code": len(self.tasks) + 1, "title": "lama", "description": "", "summary": "",
              "status": status, "workspace_id": workspace_id or self.workspaces[0], "metadata": metadata}
         self.tasks.append(t)
         return t
@@ -184,7 +184,8 @@ class Nataflow:
                 raise ToolError("workspace_id is required for a project-scoped key")
             ws = self.workspaces[0]
         t = self.add_task(_meta(args.get("metadata")), workspace_id=ws)
-        t.update(title=args["title"], description=args["description"], pic_id=args.get("pic_id", ""))
+        t.update(title=args["title"], description=args["description"], summary=args.get("summary") or "",
+                 pic_id=args.get("pic_id", ""))
         return self._task_view(t)
 
     def _task(self, task_id: str) -> Dict[str, Any]:
@@ -202,13 +203,16 @@ class Nataflow:
             if not hit:
                 raise ToolError("task not found")
             t = hit[0]
-        return dict(self._task_view(t), description=t["description"], metadata=t["metadata"])
+        return dict(self._task_view(t), description=t["description"], summary=t["summary"],
+                    metadata=t["metadata"])
 
     def update_task(self, args: Dict[str, Any]) -> Any:
         t = self._task(args["task_id"])
         for k in ("title", "description"):
             if args.get(k):
                 t[k] = args[k]
+        if args.get("summary") is not None:             # "" mengosongkan, absen/null mempertahankan
+            t["summary"] = args["summary"]
         if args.get("metadata"):
             t["metadata"] = _meta(args["metadata"])
         return self._task_view(t)

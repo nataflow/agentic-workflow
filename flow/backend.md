@@ -450,9 +450,9 @@ flowchart TD
   2. **Fase 2**: telusur ringan dipandu `surface-map.md`/`domain-map.md`, jatah 3 kali baca berkas kode.
   3. **Fase 3**: penjaga ukuran — letak tidak terbukti → `tech-lead`; lebih dari satu perubahan → pecah; butuh keputusan bisnis → `analyst:intake`; bug tanpa penyebab → `debug`; lebih dari 5 AC.
   4. **Fase 4**: paling banyak satu `AskUserQuestion`.
-  5. **Fase 5**: `ticket.py new`, isi lima seksi (`Permintaan`, `Kondisi Sekarang`, `Perubahan`, `Acceptance Criteria`, `Dampak Kontrak`), lalu `ticket.py check` sampai PASS.
+  5. **Fase 5**: `ticket.py new`, isi enam seksi (`Ringkasan`, `Permintaan` yang ditulis skrip, `Kondisi Sekarang`, `Perubahan`, `Acceptance Criteria`, `Dampak Kontrak`), lalu `ticket.py check` sampai PASS.
   6. **Fase 6 (blocking)**: kartu disajikan; Setujui → `ticket.py approve`, Revisi, atau Batal → `ticket.py cancel`.
-  7. **Fase 7**: `ticket.py sync --push`.
+  7. **Fase 7**: `ticket.py sync --push`; `## Ringkasan` (≤ 300 karakter) menjadi `summary` task, kartu penuh tetap `description` (49). Tiket READY lama tanpa seksi itu tersinkron tanpa `summary`.
 - **Subagent yang didispatch**: tidak ada.
 - **Output / artefak**: `backenddev/tickets/<YYMMDDhhmm>-<slug>/TICKET.md` dan `### TICKET — READY · <ticketdir>/TICKET.md · segel <segel> · nataflow <segmen>`.
 - **Gerbang & commit**: tidak ada commit; tiket diabaikan git lewat penanda `*`. Tiket tidak menulis risk (Keputusan 2 `tech-lead`), hanya `## Dampak Kontrak` (`aditif` | `mengubah` | `menghapus` | `tidak ada`).

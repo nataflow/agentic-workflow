@@ -12,7 +12,8 @@ dan ditagih `tests/frontend/test_43_tiket_cepat.py`; ubah bersamaan.
 - `state`   — pindai ticketdir: DRAFT/READY/DRIFT/DIBATALKAN/RUSAK beserta taskdir pemakainya (`ticket_source`);
               DIBATALKAN hanya dengan `--all`.
 - `new`     — alokasikan ticketdir beserta `TICKET.md` dari templat (DRAFT); menolak slug kembar yang masih terbuka.
-- `check`   — vonis mekanis kartu: frontmatter, H1 tunggal, lima H2 wajib berurutan dan terisi, tanpa placeholder,
+- `check`   — vonis mekanis kartu: frontmatter, H1 tunggal, enam H2 wajib berurutan dan terisi, tanpa placeholder,
+              `## Ringkasan` ≤ 300 karakter tanpa daftar dan tanpa `path:baris` (49 R2),
               `AC-{n}` kanonik 1..n (n ≤ 5) hanya di seksinya, bukti `path:baris` yang ada di repo, jenis kebutuhan API.
 - `approve` — DRAFT yang lolos `check` → READY bermaterai `approved_seal`/`approved_seal_norm`, segel yang dibaca
               penerima `ticket_source` (`precondition_lib.fe_ticket_verdict`). Dipanggil sesudah jawaban eksplisit user.
@@ -73,8 +74,9 @@ SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 SLUG_MAX = 48
 STATUSES = ("DRAFT", "READY", "CANCELLED")
 OPEN_STATES = ("DRAFT", "READY", "DRIFT")
-SECTIONS = ("Permintaan", "Kondisi Sekarang", "Perubahan", "Acceptance Criteria", "Kebutuhan API")
+SECTIONS = ("Ringkasan", "Permintaan", "Kondisi Sekarang", "Perubahan", "Acceptance Criteria", "Kebutuhan API")
 AC_MAX = 5
+RINGKASAN_MAX = 300             # tampil per task di daftar nataflow (49 R2)
 API_NEEDS = ("tidak ada", "tersedia", "menunggu backend")
 API_NEED_RE = re.compile(r"^[\W_]*(tidak ada|tersedia|menunggu backend)\b", re.IGNORECASE)
 # Hanya slot `<isi: …>`: `{{` sah di kartu frontend (`style={{ … }}`, interpolasi i18n `{{name}}`), dan slot `{{…}}`
@@ -82,6 +84,7 @@ API_NEED_RE = re.compile(r"^[\W_]*(tidak ada|tersedia|menunggu backend)\b", re.I
 PLACEHOLDER_RE = re.compile(r"<isi\b")
 SLOT_RE = re.compile(r"\{\{(slug|created|title|request)\}\}")
 EVIDENCE_RE = re.compile(r"`([^`\s:]+):(\d+)(?:-(\d+))?`")
+PATH_LINE_RE = re.compile(r"[\w./-]*\w\.[A-Za-z]\w*:\d+")
 LIST_ITEM_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 _NA = ("", "-")
 
@@ -203,6 +206,28 @@ def api_need_of(body: str) -> str:
             m = API_NEED_RE.match(first)
             return m.group(1).lower() if m else ""
     return ""
+
+
+def ringkasan_of(body: str) -> str:
+    """Isi `## Ringkasan` sebagai satu baris (spasi dan ganti baris dirapatkan), atau kosong. Dikirim ke nataflow
+    sebagai `summary` task (49 R3)."""
+    for title, lines in sections_of(body):
+        if title == "Ringkasan":
+            return " ".join(" ".join(l for _, l in lines).split())
+    return ""
+
+
+def ringkasan_problems(body: str) -> List[str]:
+    """Masalah mekanis `## Ringkasan` (49 R2); seksi absen atau kosong ditagih pemeriksaan seksi biasa."""
+    text = ringkasan_of(body)
+    problems = []
+    if len(text) > RINGKASAN_MAX:
+        problems.append(f"`## Ringkasan` {len(text)} karakter — maksimum {RINGKASAN_MAX}; detail milik seksi lain")
+    if any(LIST_ITEM_RE.match(l) for t, lines in sections_of(body) if t == "Ringkasan" for _, l in lines):
+        problems.append("`## Ringkasan` wajib 1–3 kalimat, bukan daftar butir")
+    if PATH_LINE_RE.search(text):
+        problems.append("`## Ringkasan` memuat `path:baris` — bukti milik `## Kondisi Sekarang`")
+    return problems
 
 
 def now_stamp() -> str:
@@ -530,6 +555,7 @@ def card_problems(root: Path, rel: str, text: str) -> List[str]:
     for title in SECTIONS:
         if title in content and not content[title]:
             problems.append(f"`## {title}` kosong")
+    problems.extend(ringkasan_problems(body))
     # AC: baris kanonik `- **AC-{n}**: …` hanya di seksinya (dibaca penerima sebagai `TAC-{n}`).
     ac_lines = content.get("Acceptance Criteria", [])
     numbers = []
@@ -685,9 +711,14 @@ def sync_build(root: Path, args: argparse.Namespace, config: Dict[str, Any]
     if str(fm.get("contract_key") or "").strip():           # rujukan induk kontrak fullstack (44 F11)
         meta.update(contract_key=str(fm["contract_key"]).strip(), induk_ac=str(fm.get("induk_ac") or ""))
     task["create"]["metadata"] = ns.compact(meta)
+    # Tiket READY sebelum Langkah 49 tanpa `## Ringkasan`: field dihilangkan, karena `summary: ""` di `update_task`
+    # mengosongkan ringkasan yang sudah ada di server (49 R3).
+    summary = {"summary": ringkasan_of(body)} if ringkasan_of(body) else {}
+    task["create"].update(summary)
     payload = {"status": "PASS", "enabled": True, "url": config["url"], "ticket_key": rel,
                **ns.workspace_fields(workspace_id, choices), "lookup": task["lookup"], "create": task["create"],
-               "update": {"title": info["title"], "description": card, "metadata": task["create"]["metadata"]}}
+               "update": {"title": info["title"], "description": card, "metadata": task["create"]["metadata"],
+                          **summary}}
     where = ("pilih: " + ", ".join(c["alias"] for c in choices)) if choices else workspace_id or "-"
     return payload, [], (f"SYNC PASS: {rel} · server {config['url']} · workspace {where} · pic "
                          f"{config['pic_id'] or '-'} — argumen tool lewat `--json`")
